@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useReleaseCopy } from '../hooks/useReleaseCopy';
 import { useThemeContext } from '../contexts/ThemeContext';
+import PlaceAnswerView from './PlaceAnswerView';
 import { cardReviewRows, PlaceReviewSummary, ReviewTileKey, ReviewTopic } from '../lib/placeReviewSummary';
 
 type Tone = ReviewTopic['tone'];
@@ -16,22 +17,26 @@ const BAR_MIN_PEOPLE = 5;
  * Vibe, Heads Up). A row's background is its frequency bar (people who mentioned it out of recent
  * reviewers, one scale per place) with the section label, the word and the count on top; a chevron
  * opens the section's other words. Bar length is frequency, never quality or severity; concerns
- * keep their "!" marker. Compact mode is the search card and the Overview teaser; full mode is the
- * Reviews tab, where every word can be selected to show matching experiences.
+ * keep their "!" marker. Search cards and the place Overview show the
+ * short answer (PlaceAnswerView); full mode is the Reviews tab, with every word.
  */
 export default function PlaceReviewGrid({ summary, mode = 'compact', selectedTopic, onSelect, onOpen, action }: {
-  summary: PlaceReviewSummary; explain?: boolean; mode?: 'compact' | 'full'; selectedTopic?: string | null;
+  summary: PlaceReviewSummary; explain?: boolean; /** compact: a search or map card. answer: the place page's Overview. full: the Reviews tab, with every word. */
+  mode?: 'compact' | 'answer' | 'full'; selectedTopic?: string | null;
   onSelect?: (section: ReviewTileKey, topic: ReviewTopic) => void;
   onOpen?: (section: ReviewTileKey, topic: ReviewTopic) => void;
-  /** Compact only: a control shown at the right of the "Reviews · N people" line (e.g. See experiences). */
+  /** Short answer only: a control shown beside the number of people (e.g. See experiences). */
   action?: React.ReactNode;
 }) {
   const { theme, isDark } = useThemeContext(); const copy = useReleaseCopy();
   const [expanded, setExpanded] = useState<string[]>([]);
   const [about, setAbout] = useState(false);
-  const compact = mode === 'compact', count = summary.recentReviewers || 0;
+  const count = summary.recentReviewers || 0;
   const muted = { color: theme.textSecondary };
   if (summary.status !== 'ready') return <Text accessibilityLiveRegion="polite" style={[styles.note, muted]}>{copy(summary.status === 'loading' ? 'Loading recent reviews…' : summary.status === 'empty' ? 'Be the first to share your experience' : 'Recent reviews unavailable')}</Text>;
+  if (mode !== 'full') return summary.answer
+    ? <PlaceAnswerView answer={summary.answer} variant={mode === 'answer' ? 'full' : 'card'} onOpen={onOpen} action={action} />
+    : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><Text style={[muted, { flex: 1, fontSize: 14, lineHeight: 20 }]}>{copy('No reviews in the last 6 months')}</Text>{action}</View>;
   const sections = cardReviewRows(summary);
   const toneColor: Record<Tone, string> = { positive: isDark ? '#58D9DE' : '#067A80', neutral: isDark ? '#D9B6FF' : '#74209A', concern: isDark ? '#FFD38A' : '#885000' };
   const fillTint: Record<Tone, string> = { positive: isDark ? '#204b4c' : '#b6e9e8', neutral: isDark ? '#4b315f' : '#e3cef4', concern: isDark ? '#5a3c18' : '#f8dca6' };
@@ -50,8 +55,8 @@ export default function PlaceReviewGrid({ summary, mode = 'compact', selectedTop
   const mark = <View style={styles.mark}><Text style={styles.markText}>!</Text></View>;
   const wordOf = (topic: ReviewTopic) => {
     const olderDate = topic.lastReportedAt ? topic.lastReportedAt.slice(0, 10) : '';
-    const older = topic.older ? ` · ${compact ? copy('Older') : copy('Older report')}${!compact && olderDate ? ` · ${olderDate}` : ''}` : '';
-    return <Text numberOfLines={2} style={[styles.word, !compact && styles.wordFull, { color: theme.text }, selectedTopic === topic.label && !compact && styles.wordSelected]}>{topic.label}{older ? <Text style={styles.older}>{older}</Text> : null}</Text>;
+    const older = topic.older ? ` · ${copy('Older report')}${olderDate ? ` · ${olderDate}` : ''}` : '';
+    return <Text numberOfLines={2} style={[styles.word, styles.wordFull, { color: theme.text }, selectedTopic === topic.label && styles.wordSelected]}>{topic.label}{older ? <Text style={styles.older}>{older}</Text> : null}</Text>;
   };
   const fillOf = (section: ReviewTileKey, topic: ReviewTopic) => <View pointerEvents="none" style={[styles.fill, { width: width(topic) as any, backgroundColor: fillTint[toneOf(section, topic)] }]} />;
   const content = (section: ReviewTileKey, topic: ReviewTopic, title: string | null) => <>
@@ -60,16 +65,6 @@ export default function PlaceReviewGrid({ summary, mode = 'compact', selectedTop
     {wordOf(topic)}
     <Text style={[styles.count, { color: theme.text }]}>{topic.count}</Text>
   </>;
-
-  // Compact: the whole row is one control (expand, or open the reviews).
-  const compactRow = (section: ReviewTileKey, topic: ReviewTopic, title: string | null, rest: number, open: boolean, indent = false) => {
-    const action = onOpen ? () => onOpen(section, topic) : rest > 0 ? () => toggle(section) : undefined;
-    const style = [styles.wrow, indent && styles.wrowIndent, { backgroundColor: trackColor }];
-    const inner = <>{fillOf(section, topic)}{content(section, topic, title)}{rest > 0 && !onOpen && <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={15} color={theme.textSecondary} />}</>;
-    return action
-      ? <Pressable key={topic.slug || topic.label} accessibilityRole="button" accessibilityState={onOpen ? undefined : { expanded: open }} accessibilityLabel={onOpen ? selectLabel(topic) : undefined} onPress={action} style={style}>{inner}</Pressable>
-      : <View key={topic.slug || topic.label} style={style}>{inner}</View>;
-  };
 
   // Full: the row selects its word; a separate chevron opens the section's other words.
   const fullRow = (section: ReviewTileKey, topic: ReviewTopic, title: string | null, rest: number, open: boolean, indent = false) => {
@@ -84,26 +79,25 @@ export default function PlaceReviewGrid({ summary, mode = 'compact', selectedTop
   };
 
   return <View accessibilityLabel={copy('Recent reviews')}>
-    {compact && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}><Text style={[styles.note, muted, { fontSize: 12, flexShrink: 1 }]}><Text style={{ color: theme.text, fontWeight: '800' }}>{copy('Reviews')}</Text> · {evidenceLine}</Text>{action}</View>}
-    {!compact && <View style={styles.evidenceLine}>
+    <View style={styles.evidenceLine}>
       <Text style={[styles.evidenceFull, { color: theme.text }]}>{evidenceLine}</Text>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: about }} onPress={() => setAbout(value => !value)} style={styles.about}>
         <View style={[styles.info, { borderColor: theme.textSecondary }]}><Text style={[styles.infoText, muted]}>i</Text></View>
         <Text style={[styles.aboutText, muted]}>{copy('About these numbers')}</Text>
       </Pressable>
-    </View>}
-    {!compact && about && <Text style={[styles.note, muted, { marginBottom: 10 }]}>{copy('Numbers count people, not repeat taps. A person can mention more than one topic.')}{showBars ? ` ${copy('Bars show how many of the {{count}} people mentioned it').replace('{{count}}', String(count))}.` : ''}{onSelect ? ` ${copy('Choose a topic to see experiences.')}` : ''}</Text>}
+    </View>
+    {about && <Text style={[styles.note, muted, { marginBottom: 10 }]}>{copy('Numbers count people, not repeat taps. A person can mention more than one topic.')}{showBars ? ` ${copy('Bars show how many of the {{count}} people mentioned it').replace('{{count}}', String(count))}.` : ''}{onSelect ? ` ${copy('Choose a topic to see experiences.')}` : ''}</Text>}
     {sections.map(section => {
       const open = expanded.includes(section.key);
       const [top, ...rest] = section.topics;
       return <View key={section.key} testID={`review-section-${section.key}`} style={{ marginTop: 6 }}>
         {top
-          ? (compact ? compactRow(section.key, top, section.title, rest.length, open) : fullRow(section.key, top, section.title, rest.length, open))
+          ? fullRow(section.key, top, section.title, rest.length, open)
           : <View style={[styles.wrow, { backgroundColor: trackColor }]}><Text numberOfLines={1} style={[styles.wlabel, { color: labelColor(section.key) }]}>{copy(section.title)}</Text><Text style={[styles.note, muted, { flex: 1 }]}>{emptyText(section.key)}</Text></View>}
-        {open && rest.length > 0 && <View style={{ gap: 3, paddingTop: 3 }}>{rest.map(topic => compact ? compactRow(section.key, topic, null, 0, false, true) : fullRow(section.key, topic, null, 0, false, true))}</View>}
+        {open && rest.length > 0 && <View style={{ gap: 3, paddingTop: 3 }}>{rest.map(topic => fullRow(section.key, topic, null, 0, false, true))}</View>}
       </View>;
     })}
-    {!compact && !!summary.practical?.length && <View style={styles.section}>
+    {!!summary.practical?.length && <View style={styles.section}>
       <View style={styles.labelRow}><View style={[styles.dot, { backgroundColor: theme.textSecondary }]} /><Text style={[styles.label, muted]}>{copy('Good to know')}</Text></View>
       <View style={styles.chips}>{summary.practical.map(item => <View key={item.label} style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.border }]}><Text style={[styles.chipText, muted]}>{item.label} <Text style={{ fontWeight: '800' }}>{item.count}</Text></Text></View>)}</View>
     </View>}

@@ -42,6 +42,8 @@ import { fetchPlacesInBounds, PlaceCard, getPlaceIdForNavigation, formatDistance
 import { getCachedAppSettings, setAppSetting } from '../lib/settingsPreferences';
 import PlaceReviewGrid from '../components/PlaceReviewGrid';
 import { usePlacePreviewSummaries } from '../hooks/usePlacePreviewSummaries';
+import { onReviewSaved } from '../lib/reviewUpdates';
+import { loadReviewSummaries } from '../lib/reviewSummaryLoader';
 import { placePreviewImage, realPlacePhotos } from '../lib/placePreviewImage';
 import { formatPlaceDistance } from '../lib/placeDistance';
 import { buildPlaceReviewSummary } from '../lib/placeReviewSummary';
@@ -468,6 +470,15 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
   const [showCategoryResults, setShowCategoryResults] = useState(false);
   const [categoryResultsPlaces, setCategoryResultsPlaces] = useState<Place[]>([]);
   const previewSummaries = usePlacePreviewSummaries([...filteredPlaces, ...categoryResultsPlaces]);
+  // A place reviewed from these results shows its new numbers when the person comes back.
+  useEffect(() => onReviewSaved(savedId => {
+    const place = filteredPlaces.find(item => item.id === savedId && (item as any).reviewSummary) as any;
+    if (!place) return;
+    void loadReviewSummaries([{ id: place.id, category: place.tavvy_category || place.category, subcategory: place.subcategory }]).then(result => {
+      const reviewSummary = result[place.id];
+      if (reviewSummary?.status === 'ready') setFilteredPlaces(current => current.map(item => item.id === place.id ? { ...item, reviewSummary, evidenceStatus: 'ready' } as Place : item));
+    });
+  }), [filteredPlaces]);
   const [isLoadingCategoryResults, setIsLoadingCategoryResults] = useState(false);
   
   // Filter modal states

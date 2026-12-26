@@ -59,6 +59,7 @@ import { useTranslation } from 'react-i18next';
 import * as Location from 'expo-location';
 import { withScreenErrorBoundary } from '../components/ScreenErrorBoundary';
 import { fetchPlaceEvidence } from '../lib/placeEvidenceService';
+import { onReviewSaved } from '../lib/reviewUpdates';
 import { PlaceEvidence, buildPlaceEvidence, coreForCategory, secondaryGoodSignals } from '../lib/placeEvidence';
 import { buildPlaceReviewSummary } from '../lib/placeReviewSummary';
 import PlaceReviewGrid from '../components/PlaceReviewGrid';
@@ -342,6 +343,10 @@ function PlaceDetailScreen({ route, navigation }: any) {
   const [historyLoading,setHistoryLoading]=useState(false);
   const [safetyVersion,setSafetyVersion]=useState(0);
   useEffect(()=>{const sub=DeviceEventEmitter.addListener(CONTENT_SAFETY_CHANGED,()=>{setHistoryPage(0);setSafetyVersion(v=>v+1)});return()=>sub.remove()},[]);
+  // Reload the numbers after a review is saved, and when someone comes back to this place.
+  const [reviewVersion, setReviewVersion] = useState(0);
+  useEffect(() => onReviewSaved(() => { setHistoryPage(0); setReviewVersion(value => value + 1); }), []);
+  useEffect(() => { let first = true; return navigation.addListener('focus', () => { if (first) { first = false; return; } setReviewVersion(value => value + 1); }); }, [navigation]);
   const [recentReviews, setRecentReviews] = useState<RecentReview[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyPage, setHistoryPage] = useState(0);
@@ -610,7 +615,16 @@ function PlaceDetailScreen({ route, navigation }: any) {
       .then(value => { if (active) setEvidence(value); })
       .catch(() => { if (active) setEvidence(null); });
     return () => { active = false; };
-  }, [canonicalPlaceId, place?.primaryCategory, place?.subcategory]);
+  }, [canonicalPlaceId, place?.primaryCategory, place?.subcategory, reviewVersion, safetyVersion]);
+
+  // The first load already fetched these; only a later change needs them again.
+  useEffect(() => {
+    if (!reviewVersion || !canonicalPlaceId) return;
+    let active = true;
+    fetchPlaceSignals(canonicalPlaceId).then(value => { if (active) setSignals(value); }).catch(() => { /* Keep what is on screen. */ });
+    fetchRecentReviews(canonicalPlaceId, 10).then(value => { if (active) { setRecentReviews(value); setReviewsUnavailable(false); } }).catch(() => { /* Keep what is on screen. */ });
+    return () => { active = false; };
+  }, [reviewVersion, canonicalPlaceId]);
 
   useEffect(() => {
     if (!historyOpen || !canonicalPlaceId) return;
@@ -620,7 +634,7 @@ function PlaceDetailScreen({ route, navigation }: any) {
       if (active) { setHistoryRows(result.reviews); setHistoryTotal(result.total); }
     }).catch(() => { if (active) setHistoryError('Could not load reviews.'); }).finally(()=>{if(active)setHistoryLoading(false)});
     return () => { active = false; };
-  }, [historyOpen, historyPage, canonicalPlaceId, safetyVersion, user?.id]);
+  }, [historyOpen, historyPage, canonicalPlaceId, safetyVersion, user?.id, reviewVersion]);
 
   // UUID-backed content exists only once a provider place has a canonical record.
   useEffect(() => {
@@ -1127,8 +1141,8 @@ function PlaceDetailScreen({ route, navigation }: any) {
         </ScrollView>
 
         {activePlaceTab === 'overview' && <View style={{ marginHorizontal: 20, marginTop: 16 }}>
-          {/* The grid's own "Reviews · N people" line is the heading here; no second title above it. */}
-          <PlaceReviewGrid mode="compact" summary={reviewSummary} onOpen={(section, topic) => openReviews(topic.label, section)} action={<TouchableOpacity accessibilityRole="button" onPress={() => openReviews()} style={{ minHeight: 32, justifyContent: 'center' }}><Text style={{ color: isDark ? '#58D9DE' : '#067A80', fontSize: 13, fontWeight: '700' }}>{copy('See experiences')} →</Text></TouchableOpacity>} />
+          {/* The short answer is the heading here; no second title above it. */}
+          <PlaceReviewGrid mode="answer" summary={reviewSummary} onOpen={(section, topic) => openReviews(topic.label, section)} action={<TouchableOpacity accessibilityRole="button" onPress={() => openReviews()} style={{ minHeight: 32, justifyContent: 'center' }}><Text style={{ color: isDark ? '#58D9DE' : '#067A80', fontSize: 13, fontWeight: '700' }}>{copy('See experiences')} →</Text></TouchableOpacity>} />
           {paymentFacts.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}><Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '700' }}>{copy('Good to know')}</Text>{paymentFacts.map(item => <View key={item.label} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 20, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}><Text style={{ color: theme.text, fontSize: 13, fontWeight: '600' }}>{item.label} · {item.count}</Text></View>)}</View>}
         </View>}
 

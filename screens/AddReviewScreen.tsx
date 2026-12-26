@@ -1,3 +1,4 @@
+import { announceReviewSaved } from '../lib/reviewUpdates';
 import { reviewChoiceCount } from '../lib/reviewComposer';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, ScrollView, Pressable, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
@@ -66,6 +67,7 @@ function AddReviewScreen() {
       } else result = editing && previous?.review ? await updateReview(previous.review.id, id, taps, note.trim(), previous.review.private_note_owner || undefined) : await submitReview(id, name, taps, note.trim() || undefined, undefined, { visitedAt: visitDateToIso(date) });
       if (!result.success) throw new Error(typeof result.error === 'string' ? result.error : 'Your review could not be saved. Please try again.');
       if (request !== generation.current) return;
+      if (!isEvent) announceReviewSaved(id);
       allowLeave.current = true; setSuccess(true);
     } catch (cause) { if (request === generation.current) setError(cause instanceof Error ? cause.message : 'Your review could not be saved. Please try again.'); }
     finally { if (request === generation.current) { busy.current = false; setSaving(false); } }

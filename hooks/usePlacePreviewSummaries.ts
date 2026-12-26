@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { onReviewSaved } from '../lib/reviewUpdates';
 import { canonicalPlaceId } from '../lib/searchIntent';
 import { loadReviewSummaries } from '../lib/reviewSummaryLoader';
 import { buildPlaceReviewSummary, PlaceReviewSummary } from '../lib/placeReviewSummary';
@@ -19,5 +20,9 @@ export function usePlacePreviewSummaries(places: Subject[]) {
     });
     return () => { current = false; };
   }, [key]);
+  useEffect(() => onReviewSaved(savedId => {
+    const place = (JSON.parse(key) as (Subject & { originalId: string })[]).find(item => item.id === canonicalPlaceId(savedId));
+    if (place) void loadReviewSummaries([place]).then(result => setSummaries(current => current[place.originalId] && result[place.id]?.status === 'ready' ? { ...current, [place.originalId]: result[place.id] } : current));
+  }), [key]);
   return summaries;
 }

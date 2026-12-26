@@ -1,5 +1,21 @@
 # Tavvy current engineering status
 
+## Reviews: the short answer — December 26, 2026 (built, NOT released)
+
+Branch `feature/review-look-20261226`. Search cards and the place Overview now open with a
+short answer instead of rows: one sentence, up to three facts (Known for, Feels, Heads Up) and
+"What are you looking for?" with yes / careful / too early to say. Rules live in
+`lib/placeAnswer.ts` (identical on web and mobile) and are worked out from counted reviews on
+every read. Only the last 180 days count for praise and concerns alike; under 10 people there
+is no sentence or verdict; a sentence word needs one in five people; a new word takes the top
+spot once it leads by two people. The Reviews tab keeps the full list. The sentence is English
+only; labels are translated in 17 languages and review words stay as written.
+Place, search, map and RV screens reload their numbers after a review is saved
+(`lib/reviewUpdates.ts`); the place screen also reloads when reopened.
+
+Checks: TypeScript, iOS bundle export, 13 new rule tests and the existing suites (no new
+failures against the base branch). Not done: simulator and device run (no Xcode on the build laptop), owner approval, release.
+
 ## App Review follow-up — October 9, 2026 (backend live; next binary prepared)
 
 Build 32 physical sandbox checks now verified monthly eCard purchase, scheduled

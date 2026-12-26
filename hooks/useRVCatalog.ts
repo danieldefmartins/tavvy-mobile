@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { onReviewSaved } from '../lib/reviewUpdates';
 import { fetchRVCatalog, RVCategory, RVPlace } from '../lib/rvCatalog';
 import { buildPlaceReviewSummary, PlaceReviewSummary } from '../lib/placeReviewSummary';
 import { loadReviewSummaries } from '../lib/reviewSummaryLoader';
@@ -25,6 +26,10 @@ export function useRVCatalog(category: RVCategory, query: string) {
     }).catch(e => { if (request === generation.current) setError(e.message); }).finally(() => { if (request === generation.current) setLoading(false); }); }, query.trim() ? 200 : 0);
     return () => { clearTimeout(timer); if (generation.current === request) generation.current++; };
   }, [category, query, refresh, enrich]);
+  useEffect(() => onReviewSaved(savedId => {
+    const place = places.find(item => item.id === savedId);
+    if (place) void loadReviewSummaries([{ id: place.id, category: place.tavvy_category, subcategory: place.tavvy_subcategory }]).then(result => { if (result[place.id]?.status === 'ready') setReviewSummaries(current => ({ ...current, ...result })); });
+  }), [places]);
   const loadMore = useCallback(async () => {
     const request = generation.current;
     if (loading || !hasMore || pendingMore.current === request) return;
