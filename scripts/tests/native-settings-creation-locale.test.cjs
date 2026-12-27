@@ -45,10 +45,10 @@ test('actual copy hook resolves every new Settings/creation string in EN/PT/ES',
   }
 });
 
-test('all other supported locales retain working fallback for newly introduced UI', async () => {
+test('all other supported locales translate newly introduced UI', async () => {
   for (const language of languages.filter(value => !['en', 'pt', 'es'].includes(value))) {
     const copy = await copyFor(language);
-    assert.equal(copy('Choose your look'), 'Choose your look');
+    assert.notEqual(copy('Choose your look'), 'Choose your look', language);
     assert.notEqual(copy('Appearance'), 'Appearance', `${language}: existing translation must remain`);
     assert.equal(copy('Unrecognized user-provided example'), 'Unrecognized user-provided example');
   }
