@@ -1,10 +1,11 @@
 import { menuAppearance } from '../lib/menuAppearance';
+import { dishPicture } from '../lib/dishIllustration';
+import { loadDishListMenu } from '../lib/dishListMenu';
 /**
- * Restaurant menu: a text list (the owner's Elegant Ivory / Clean White designs) or the full-screen
- * photo menu (Visual, the default), mirroring tavvy-web /place/[id]/menu and /menu-gallery.
- * In photo mode the whole screen is the menu: one full-bleed photo page per dish with the details
- * over its lower part, a floating bar (back, position, switch to text) and floating filters; no
- * place details on top and no arrows underneath. One small icon switches between the two views.
+ * Restaurant menu. Every restaurant has two: a plain text menu and an illustrated, full-screen one
+ * with a picture per dish. Guests switch with Text | Photos; a verified owner can keep only one
+ * (lib/menuAppearance.ts). Mirrors tavvy-web /place/[id]/menu and /menu-gallery. Dishes without the
+ * restaurant's own photo show a picture marked "Illustration".
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -140,8 +141,7 @@ function MenuGalleryScreen() {
   const [showOtherDishes,setShowOtherDishes]=useState(false);
   const [showDietary, setShowDietary] = useState(false);
   const [viewMode,setViewMode]=useState<'list'|'photos'>('list');
-  // Visual menus open on the cover page (hero + specials) like tavvy.com; "See Full Menu" reveals the categories.
-  const [showFullMenu, setShowFullMenu] = useState(false);
+  const [failedPhotos, setFailedPhotos] = useState<string[]>([]);
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   // The photo menu is full-bleed: the tab bar would cover the price row, so hide it while in photo mode.
   useEffect(() => {
@@ -151,7 +151,7 @@ function MenuGalleryScreen() {
     return () => tabs.setOptions({ tabBarStyle: tabBarStyle(isDark) });
   }, [viewMode, isDark, navigation]);
   const appearance = menuAppearance(menu);
-  const textMenu = viewMode === 'list' && !appearance.inlinePhotos;
+  const textMenu = viewMode === 'list';
   const palette = textMenu ? { ...design.light, background: appearance.background, surface: appearance.background, text: appearance.text, textSecondary: appearance.secondary, border: appearance.border } : isDark ? design.dark : design.light;
   const menuFont = appearance.serif ? (Platform.OS === 'ios' ? 'Georgia' : 'serif') : undefined;
   const styles = makeStyles(palette, SCREEN_WIDTH);
@@ -192,15 +192,17 @@ function MenuGalleryScreen() {
 
       if (menuError) throw menuError;
       if (!menuData) {
-        setNoMenu(true);
-        setLoading(false);
+        const dishList = await loadDishListMenu(supabase, pid);
+        if (!dishList) { setNoMenu(true); return; }
+        setMenu(dishList.menu as unknown as Menu); setCategories(dishList.categories as unknown as MenuCategory[]); setAllItems(dishList.items as unknown as MenuItem[]);
+        setViewMode(route.params.view === 'photos' ? 'photos' : 'list');
         return;
       }
 
       setMenu(menuData);
       // The owner's Menu design decides what opens first (photo menu by default); an explicit view param wins.
       const loaded = menuAppearance(menuData);
-      setViewMode(route.params.view === 'list' ? 'list' : route.params.view === 'photos' && loaded.galleryEnabled ? 'photos' : loaded.entryView);
+      setViewMode(route.params.view === 'list' && loaded.textEnabled ? 'list' : route.params.view === 'photos' && loaded.galleryEnabled ? 'photos' : loaded.entryView);
 
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('menu_categories')
@@ -273,7 +275,6 @@ function MenuGalleryScreen() {
     }
   }, [activePeriod, activeCategory,activeFilters,showOtherDishes]);
 
-  useEffect(() => { if (route.params.dishId) setShowFullMenu(true); }, [route.params.dishId]);
   useEffect(()=>{if(loading||!route.params.dishId)return;const index=filteredItems.findIndex(item=>item.id===route.params.dishId);if(index>=0){setActiveIndex(index);requestAnimationFrame(()=>flatListRef.current?.scrollToIndex({index,animated:false}));}},[loading,route.params.dishId]);
   const formatPrice = (price: number | null, priceLabel: string | null): string => {
     if (priceLabel) return priceLabel;
@@ -301,12 +302,11 @@ function MenuGalleryScreen() {
 
   const renderPhotoCard = ({ item }: { item: MenuItem }) => {
     const priceStr = formatPrice(item.price, item.price_label);
-    const imageUrl = item.image_url || menu?.cover_image_url || null;
+    const picture = dishPicture(failedPhotos.includes(item.id) ? { ...item, image_url: null } : item);
     const match = dietaryMatch(item.dietary_tags, activeFilters);
     const dimmed = activeFilters.length > 0 && match !== 'match';
     return <View style={{ width: SCREEN_WIDTH, height: stageHeight, backgroundColor: '#0b0b0e' }} accessibilityLabel={item.name}>
-      {imageUrl ? <Image source={{ uri: imageUrl }} style={[StyleSheet.absoluteFill, dimmed && { opacity: 0.45 }]} resizeMode="cover" accessibilityIgnoresInvertColors />
-        : <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={styles.photoCategory}>{item.category_name}</Text></View>}
+      <Image source={{ uri: picture.url }} onError={() => setFailedPhotos(ids => (ids.includes(item.id) ? ids : [...ids, item.id]))} style={[StyleSheet.absoluteFill, dimmed && { opacity: 0.45 }]} resizeMode="cover" accessibilityIgnoresInvertColors />
       <LinearGradient colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.6)', 'rgba(0,0,0,0.92)']} locations={[0, 0.24, 0.42, 0.66, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
       {/* Details over the lower part of the photo; long text scrolls over the still image. */}
       <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
@@ -314,6 +314,7 @@ function MenuGalleryScreen() {
         <View style={styles.photoText}>
           {dimmed && <Text style={styles.photoNote}>{match === 'unknown' ? 'Dietary information not confirmed for these filters' : 'Other dish — does not match selected filters'}</Text>}
           {(item.is_popular || item.is_new) && <View style={styles.dietaryRow}>{item.is_popular && <Text style={[styles.photoBadge, styles.photoBadgeFire]}>🔥 Popular</Text>}{item.is_new && <Text style={[styles.photoBadge, styles.photoBadgeNew]}>✨ New</Text>}</View>}
+          {picture.illustration && <Text style={styles.illustrationTag}>Illustration</Text>}
           {!!item.category_name && <Text style={styles.photoCategory}>{item.category_name}</Text>}
           <Text style={styles.photoName} accessibilityRole="header">{item.name}</Text>
           {!!item.description && <Text style={styles.photoDesc}>{item.description}</Text>}
@@ -381,6 +382,11 @@ function MenuGalleryScreen() {
     <Text style={{ color: photoMode ? 'rgba(255,255,255,0.7)' : palette.textSecondary, fontSize: 13 }}>Missing tags mean unknown. Ask the restaurant about allergies.</Text>
   </View>;
 
+  const viewSwitch = appearance.guestMenus === 'both' && <View style={[styles.viewSwitch, { borderColor: photoMode ? 'rgba(255,255,255,0.3)' : palette.border, backgroundColor: photoMode ? 'rgba(0,0,0,0.45)' : 'transparent' }]}>
+    {([['list', 'Text', 'Text menu'], ['photos', 'Photos', 'Photo menu']] as const).map(([mode, label, name]) => { const on = viewMode === mode; return <TouchableOpacity key={mode} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => setViewMode(mode)}
+      style={[styles.viewOption, on && { backgroundColor: photoMode ? '#fff' : '#28251F' }]}><Text style={{ fontSize: 14, fontWeight: '600', color: photoMode ? (on ? '#111' : '#fff') : on ? '#fff' : palette.text }}>{label}</Text></TouchableOpacity>; })}
+  </View>;
+
   if (photoMode) {
     return (
       <View style={styles.photoShell} onLayout={e => setStageHeight(e.nativeEvent.layout.height)}>
@@ -399,7 +405,7 @@ function MenuGalleryScreen() {
             onMomentumScrollEnd={onScrollEnd}
             getItemLayout={(_, index) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * index, index })}
             style={StyleSheet.absoluteFill}
-            extraData={{ activeIndex, stageHeight, fontScale, activeFilters }}
+            extraData={{ activeIndex, stageHeight, fontScale, activeFilters, failedPhotos }}
             decelerationRate="fast"
             snapToInterval={SCREEN_WIDTH}
             snapToAlignment="start"
@@ -414,7 +420,7 @@ function MenuGalleryScreen() {
           <View style={styles.photoTopRow}>
             <TouchableOpacity style={styles.glassBtn} onPress={goBack} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={22} color="#fff" /></TouchableOpacity>
             <Text style={styles.photoPosition} accessibilityLiveRegion="polite">{filteredItems.length ? `${activeIndex + 1} / ${total}` : '0 dishes'}</Text>
-            <TouchableOpacity style={styles.glassBtn} onPress={() => setViewMode('list')} accessibilityRole="button" accessibilityLabel="Text menu"><Ionicons name="list-outline" size={22} color="#fff" /></TouchableOpacity>
+            {viewSwitch || <View style={styles.glassBtnSpacer} />}
           </View>
           <View style={styles.photoFilterRow}>
             {menuPills}
@@ -429,68 +435,9 @@ function MenuGalleryScreen() {
 
   const chefDish = menu?.chef_recommendation_id ? allItems.find(item => item.id === menu.chef_recommendation_id) : undefined;
   const dayDish = menu?.dish_of_day_id ? allItems.find(item => item.id === menu.dish_of_day_id) : undefined;
-  const hasPromos = !!(menu && ((menu.happy_hour_enabled && menu.happy_hour_text) || chefDish || dayDish || (menu.promo_banner_enabled && menu.promo_banner_text) || (menu.seasonal_special_enabled && menu.seasonal_special_text)));
-  const openDish = (item: MenuItem) => {
-    setShowFullMenu(true);
-    const index = filteredItems.findIndex(i => i.id === item.id);
-    if (index >= 0) setTimeout(() => menuListRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.3 }), 250);
-  };
-  const dietaryIcons = (tags: string[] | null | undefined) => (tags || []).map(tag => DIETARY_LABELS[tag.toLowerCase()]?.icon).filter(Boolean).join(' ');
-  const tileWidth = (SCREEN_WIDTH - 48 - 12) / 2;
-
-  // ===== Cover page (visual style, like tavvy.com's menu landing) =====
-  if (appearance.inlinePhotos && menu?.show_cover !== false && !showFullMenu) {
-    return (
-      <View style={styles.coverShell}>
-        <StatusBar barStyle="light-content" />
-        <ScrollView contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-          <View style={{ height: Math.max(320, Math.min(height * 0.56, 480)) }}>
-            <Image source={{ uri: menu?.cover_image_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&q=80&fit=crop' }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
-            <LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.5)', 'rgba(0,0,0,0.9)']} locations={[0, 0.3, 0.7, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-            <SafeAreaView edges={['top']} style={styles.coverTop} pointerEvents="box-none">
-              <View style={styles.photoTopRow}>
-                <TouchableOpacity style={styles.glassBtn} onPress={goBack} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={22} color="#fff" /></TouchableOpacity>
-                {appearance.galleryEnabled ? <TouchableOpacity style={styles.glassBtn} onPress={() => setViewMode('photos')} accessibilityRole="button" accessibilityLabel="Photo menu"><Ionicons name="images-outline" size={20} color="#fff" /></TouchableOpacity> : <View style={styles.glassBtn} />}
-              </View>
-            </SafeAreaView>
-            <View style={styles.coverText}>
-              <Text style={styles.coverName} accessibilityRole="header">{placeName}</Text>
-              {!!menu?.tagline && <Text style={styles.coverTagline}>{menu.tagline}</Text>}
-              {!!menu?.welcome_message && <Text style={styles.coverWelcome}>{menu.welcome_message}</Text>}
-            </View>
-          </View>
-          <View style={{ paddingHorizontal: 24, paddingTop: 24, paddingBottom: 20 }}>
-            <TouchableOpacity accessibilityRole="button" onPress={() => setShowFullMenu(true)} activeOpacity={0.9} style={styles.coverCtaShadow}>
-              <LinearGradient colors={['#8A05BE', '#a855f7']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.coverCta}><Text style={styles.coverCtaText}>See Full Menu</Text></LinearGradient>
-            </TouchableOpacity>
-          </View>
-          {hasPromos && <View style={styles.promoGrid}>
-            {!!(menu?.happy_hour_enabled && menu.happy_hour_text) && <LinearGradient colors={['#92400e', '#78350f']} style={[styles.tile, { width: tileWidth, height: tileWidth }]}>
-              <Text style={styles.tileIcon}>🍸</Text>
-              <View style={styles.tileContent}><Text style={[styles.tileLabel, { color: '#fbbf24' }]}>Happy Hour</Text><Text style={styles.tileHeadline}>{menu.happy_hour_text}</Text>{!!menu.happy_hour_times && <Text style={styles.tileSub}>{menu.happy_hour_times}</Text>}</View>
-            </LinearGradient>}
-            {[{ dish: chefDish, label: "Chef's Pick" }, { dish: dayDish, label: 'Dish of the Day' }].map(({ dish, label }) => dish && <TouchableOpacity key={label} accessibilityRole="button" accessibilityLabel={`${label}: ${dish.name}`} onPress={() => openDish(dish)} style={[styles.tile, { width: tileWidth, height: tileWidth }]}>
-              {dish.image_url ? <Image source={{ uri: dish.image_url }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <LinearGradient colors={['#1a1a2e', '#16213e']} style={StyleSheet.absoluteFill} />}
-              <LinearGradient colors={['transparent', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.85)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-              <View style={styles.tileContent}><Text style={styles.tileLabel}>{label}</Text><Text style={styles.tileHeadline} numberOfLines={2}>{dish.name}</Text>{!!formatPrice(dish.price, dish.price_label) && <Text style={styles.tilePrice}>{formatPrice(dish.price, dish.price_label)}</Text>}</View>
-            </TouchableOpacity>)}
-            {!!(menu?.promo_banner_enabled && menu.promo_banner_text) && <LinearGradient colors={['#9d174d', '#be185d', '#ec4899']} style={[styles.tile, { width: tileWidth, height: tileWidth }]}>
-              <Text style={styles.tileIcon}>🎉</Text>
-              <View style={styles.tileContent}><Text style={[styles.tileLabel, { color: '#fce7f3' }]}>Special Offer</Text><Text style={styles.tileHeadline} numberOfLines={4}>{menu.promo_banner_text}</Text></View>
-            </LinearGradient>}
-            {!!(menu?.seasonal_special_enabled && menu.seasonal_special_text) && <LinearGradient colors={['#064e3b', '#065f46', '#059669']} style={[styles.tile, { width: tileWidth, height: tileWidth }]}>
-              <Text style={styles.tileIcon}>🌿</Text>
-              <View style={styles.tileContent}><Text style={[styles.tileLabel, { color: '#a7f3d0' }]}>Seasonal</Text><Text style={styles.tileHeadline} numberOfLines={4}>{menu.seasonal_special_text}</Text></View>
-            </LinearGradient>}
-          </View>}
-          <View style={{ alignItems: 'center', paddingVertical: 20 }}><Image source={require('../assets/brand/tavvy-logo-horizontal-white.png')} style={{ height: 18, width: 62, opacity: 0.5 }} resizeMode="contain" /></View>
-        </ScrollView>
-      </View>
-    );
-  }
-
   // ===== Text menu (categories + items, same layout as tavvy.com) =====
-  const visual = appearance.inlinePhotos;
+  const notices = [menu?.happy_hour_enabled && menu.happy_hour_text ? [menu.happy_hour_text, menu.happy_hour_times].filter(Boolean).join(' · ') : null, menu?.promo_banner_enabled ? menu.promo_banner_text : null, menu?.seasonal_special_enabled ? menu.seasonal_special_text : null,
+    chefDish ? `Chef’s pick · ${chefDish.name}` : null, dayDish ? `Dish of the day · ${dayDish.name}` : null].filter(Boolean) as string[];
   return (
     <View style={styles.shell}>
       <StatusBar barStyle={isDark && !textMenu ? 'light-content' : 'dark-content'} />
@@ -498,14 +445,14 @@ function MenuGalleryScreen() {
       {/* Top Navigation */}
       <SafeAreaView edges={['top']} style={styles.navSafeArea}>
         <View style={styles.nav}>
-          <TouchableOpacity style={styles.navBack} onPress={() => (visual && menu?.show_cover !== false ? setShowFullMenu(false) : goBack())} accessibilityRole="button" accessibilityLabel="Back">
+          <TouchableOpacity style={styles.navBack} onPress={() => goBack()} accessibilityRole="button" accessibilityLabel="Back">
             <Ionicons name="arrow-back" size={24} color={palette.text} />
           </TouchableOpacity>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.navTitle} numberOfLines={1}>{menu?.name || `${placeName} Menu`}</Text>
             {!!placeName && <Text style={styles.navSubtitle} numberOfLines={1}>{placeName}</Text>}
           </View>
-          {appearance.galleryEnabled ? <TouchableOpacity style={styles.navBack} accessibilityRole="button" accessibilityLabel="Photo menu" onPress={() => setViewMode('photos')}><Ionicons name="images-outline" size={22} color={palette.link} /></TouchableOpacity> : <View style={styles.navBack} />}
+          {viewSwitch || <View style={styles.navBack} />}
         </View>
       </SafeAreaView>
 
@@ -521,38 +468,36 @@ function MenuGalleryScreen() {
       {!!dietaryResult && <View style={styles.filters}>{dietaryResult}</View>}
 
       <FlatList ref={menuListRef} onContentSizeChange={() => { if (!pendingDishScroll.current || !route.params.dishId) return; const index = filteredItems.findIndex(item => item.id === route.params.dishId); if (index >= 0) { pendingDishScroll.current = false; menuListRef.current?.scrollToIndex({index,animated:false}); } }} onScrollToIndexFailed={info => { menuListRef.current?.scrollToOffset({offset:info.averageItemLength*info.index,animated:false}); }} data={filteredItems} keyExtractor={i=>i.id} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
-        ListHeaderComponent={visual && menu?.cover_image_url ? <View style={styles.listCover}><Image source={{ uri: menu.cover_image_url }} style={StyleSheet.absoluteFill} resizeMode="cover" /><LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']} style={StyleSheet.absoluteFill} /></View> : !visual ? <View style={{ paddingVertical: 16 }}>{!!menu?.welcome_message && <Text style={{ color: palette.textSecondary, fontFamily: menuFont, fontSize: 15, lineHeight: 23 }}>{menu.welcome_message}</Text>}</View> : null}
+        ListHeaderComponent={<View style={{ paddingVertical: 16, gap: 8 }}>{[menu?.welcome_message, ...notices].filter(Boolean).map(line => <Text key={line} style={{ color: palette.textSecondary, fontFamily: menuFont, fontSize: 15, lineHeight: 23, textAlign: 'center' }}>{line}</Text>)}</View>}
         ListEmptyComponent={<Text style={styles.emptyItemsText}>No matching dishes. Clear filters or show other dishes.</Text>}
         renderItem={({item,index})=>{
           const first = index === 0 || filteredItems[index-1]?.category_id !== item.category_id;
           const category = first ? categories.find(c => c.id === item.category_id) : undefined;
           const price = formatPrice(item.price, item.price_label);
-          const icons = visual ? dietaryIcons(item.dietary_tags) : (item.dietary_tags || []).map(tag => DIETARY_LABELS[tag.toLowerCase()]?.label || tag.replace(/[_-]/g, ' ')).join(' · ');
+          const icons = (item.dietary_tags || []).map(tag => DIETARY_LABELS[tag.toLowerCase()]?.label || tag.replace(/[_-]/g, ' ')).join(' · ');
           const highlighted = route.params.dishId === item.id;
           return <View>
-            {first && <View style={[styles.categoryHeader, !visual && { borderBottomWidth: 0, marginTop: 24 }]}>
-              {visual && category?.image_url && <Image source={{ uri: category.image_url }} style={styles.categoryImg} />}
+            {first && <View style={[styles.categoryHeader, { borderBottomWidth: 0, marginTop: 24 }]}>
               <View style={{ flex: 1 }}>
-                <Text style={visual ? styles.categoryName : styles.categoryNameText}>{item.category_name}</Text>
+                <Text style={styles.categoryNameText}>{item.category_name}</Text>
                 {!!category?.description && <Text style={styles.categoryDesc}>{category.description}</Text>}
               </View>
             </View>}
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.name} onPress={() => (appearance.galleryEnabled && visual ? (setActiveIndex(index), setViewMode('photos')) : setExpandedItem(expandedItem === item.id ? null : item.id))} style={[styles.itemRow, highlighted && styles.itemRowHighlighted, index + 1 < filteredItems.length && filteredItems[index+1]?.category_id !== item.category_id && { borderBottomWidth: 0 }]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.name} onPress={() => setExpandedItem(expandedItem === item.id ? null : item.id)} style={[styles.itemRow, highlighted && styles.itemRowHighlighted, index + 1 < filteredItems.length && filteredItems[index+1]?.category_id !== item.category_id && { borderBottomWidth: 0 }]}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={styles.itemNameRow}>
-                  <Text style={visual ? styles.itemName : styles.itemNameText}>{item.name}</Text>
-                  {item.is_popular && <Text style={styles.badgePopular}>{visual ? '🔥 Popular' : 'Popular'}</Text>}
-                  {item.is_new && <Text style={styles.badgeNew}>{visual ? '✨' : 'New'}</Text>}
+                  <Text style={styles.itemNameText}>{item.name}</Text>
+                  {item.is_popular && <Text style={styles.badgePopular}>Popular</Text>}
+                  {item.is_new && <Text style={styles.badgeNew}>New</Text>}
                   <TouchableOpacity style={styles.itemShare} onPress={() => handleShareDish(item)} accessibilityRole="button" accessibilityLabel={`Share ${item.name}`} hitSlop={8}><Ionicons name="share-outline" size={16} color={palette.textSecondary} /></TouchableOpacity>
                 </View>
-                {!!item.description && <Text style={visual ? styles.itemDesc : styles.itemDescText} numberOfLines={expandedItem === item.id ? undefined : 2}>{item.description}</Text>}
-                {(!!price || !!icons) && <View style={styles.itemMeta}>{!!price && <Text style={visual ? styles.itemPrice : styles.itemPriceText}>{price}</Text>}{!!icons && <Text style={[styles.itemDietary, !visual && { letterSpacing: 0, color: palette.textSecondary, fontSize: 13 }]}>{icons}</Text>}</View>}
+                {!!item.description && <Text style={styles.itemDescText} numberOfLines={expandedItem === item.id ? undefined : 2}>{item.description}</Text>}
+                {(!!price || !!icons) && <View style={styles.itemMeta}>{!!price && <Text style={styles.itemPriceText}>{price}</Text>}{!!icons && <Text style={[styles.itemDietary, { letterSpacing: 0, color: palette.textSecondary, fontSize: 13 }]}>{icons}</Text>}</View>}
               </View>
-              {visual && !!item.image_url && <Image source={{ uri: item.image_url }} style={styles.itemImg} />}
             </TouchableOpacity>
           </View>;
         }}
-        ListFooterComponent={<View style={{ alignItems: 'center', paddingVertical: 28 }}><Image source={isDark || textMenu === false ? require('../assets/brand/tavvy-logo-horizontal-white.png') : require('../assets/brand/tavvy-logo-horizontal-dark.png')} style={{ height: 18, width: 62, opacity: 0.5 }} resizeMode="contain" /></View>}
+        ListFooterComponent={<View style={{ alignItems: 'center', paddingVertical: 28 }}><Image source={require('../assets/brand/tavvy-logo-horizontal-dark.png')} style={{ height: 18, width: 62, opacity: 0.5 }} resizeMode="contain" /></View>}
       />
     </View>
   );
@@ -561,6 +506,10 @@ function MenuGalleryScreen() {
 // ===== STYLES =====
 const makeStyles = (palette: typeof design.light, width: number) => StyleSheet.create({
   shell: { flex: 1, backgroundColor: palette.background },
+  viewSwitch: { flexDirection: 'row', borderWidth: 1, borderRadius: 24, padding: 2 },
+  viewOption: { minHeight: 40, paddingHorizontal: 13, borderRadius: 20, justifyContent: 'center' },
+  glassBtnSpacer: { width: 44, height: 44 },
+  illustrationTag: { alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(0,0,0,0.62)', color: '#fff', fontSize: 12 },
   loadingContainer: { flex: 1, backgroundColor: palette.background, alignItems: 'center', justifyContent: 'center' },
   emptyContainer: { flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 16 },
   emptyText: { color: palette.textSecondary, fontSize: 16, textAlign: 'center' },

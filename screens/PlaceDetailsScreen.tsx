@@ -1,4 +1,5 @@
 import { categoryImageForPlace, realPlacePhotos } from '../lib/placePreviewImage';
+import { placeHasMenu } from '../lib/dishListMenu';
 import {useReleaseCopy} from '../hooks/useReleaseCopy';
 import { placeShareUrl, normalizePlaceShareId } from '../lib/placeShare';
 import { lookupPlaceDetails, isCanonicalPlaceId } from '../lib/placeDetailsLookup';
@@ -374,8 +375,7 @@ function PlaceDetailScreen({ route, navigation }: any) {
   useEffect(() => {
     if (!canonicalPlaceId) { setHasActiveMenu(false); return; }
     let cancelled = false;
-    supabase.from('menus').select('id').eq('place_id', canonicalPlaceId).eq('is_active', true).limit(1).maybeSingle()
-      .then(({ data: menu }) => { if (!cancelled) setHasActiveMenu(!!menu); });
+    placeHasMenu(supabase, canonicalPlaceId).then(has => { if (!cancelled) setHasActiveMenu(has); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [canonicalPlaceId]);
   

@@ -25,7 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { fetchPlaceSignals, SignalAggregate } from '../lib/reviews';
+import RideReviews from '../components/RideReviews';
 import { supabase } from '../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
 
@@ -39,6 +39,7 @@ const CATEGORY_COLORS = {
 };
 
 interface RideData {
+  subcategory?: string;
   id: string;
   name: string;
   parkName: string;
@@ -225,13 +226,7 @@ export default function RideDetailsScreen() {
   const params = route.params as RouteParams;
   
   const [ride, setRide] = useState<RideData | null>(null);
-  const [signals, setSignals] = useState<{
-    best_for: SignalAggregate[];
-    vibe: SignalAggregate[];
-    heads_up: SignalAggregate[];
-  }>({ best_for: [], vibe: [], heads_up: [] });
   const [loading, setLoading] = useState(true);
-  const [expandedSection, setExpandedSection] = useState<string | null>(null);
   const [showFullDescription, setShowFullDescription] = useState(false);
 
   useEffect(() => {
@@ -312,6 +307,7 @@ export default function RideDetailsScreen() {
         
         rideData = {
           id: placeData.id,
+          subcategory: placeData.tavvy_subcategory || undefined,
           name: placeData.name?.toUpperCase() || 'RIDE',
           parkName: params.parkName || placeData.city || 'Theme Park',
           description: placeData.description || `Experience ${placeData.name}, a ${rideType.toLowerCase()} at ${placeData.city || 'this theme park'}.`,
@@ -351,30 +347,11 @@ export default function RideDetailsScreen() {
       }
 
       setRide(rideData);
-
-      // Fetch signals using the universal review system
-      try {
-        const signalData = await fetchPlaceSignals(params.rideId);
-        setSignals({
-          best_for: signalData.best_for || [],
-          vibe: signalData.vibe || [],
-          heads_up: signalData.heads_up || [],
-        });
-      } catch (signalError) {
-        console.log('No signals found for ride, using empty state');
-        setSignals({ best_for: [], vibe: [], heads_up: [] });
-      }
-
     } catch (error) {
       console.error('Error loading ride data:', error);
     } finally {
       setLoading(false);
     }
-  };
-
-  // Toggle section expansion
-  const toggleSection = (section: string) => {
-    setExpandedSection(expandedSection === section ? null : section);
   };
 
   // Navigate to the universal AddReview screen
@@ -385,118 +362,6 @@ export default function RideDetailsScreen() {
       placeName: ride.name, 
       placeCategory: 'ride' 
     });
-  };
-
-  // Render signal bar (matching PlaceDetailsScreen/CityDetailsScreen exactly)
-  const renderSignalBar = (
-    type: 'best_for' | 'vibe' | 'heads_up',
-    categoryTitle: string,
-    signalsList: SignalAggregate[],
-    bgColor: string,
-    iconName: string
-  ) => {
-    const isExpanded = expandedSection === type;
-    const hasMore = signalsList && signalsList.length > 1;
-    const hasSignals = signalsList && signalsList.length > 0;
-
-    // Render a single solid colored signal bar
-    const renderSolidSignalBar = (signal: SignalAggregate, index: number) => {
-      return (
-        <TouchableOpacity 
-          key={signal.signal_id || index}
-          activeOpacity={0.9}
-          onPress={() => hasMore && toggleSection(type)}
-          style={{
-            backgroundColor: bgColor,
-            borderRadius: 12,
-            paddingVertical: 14,
-            paddingHorizontal: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 8,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.1,
-            shadowRadius: 3,
-            elevation: 2,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-            <Text style={{ fontSize: 18, marginRight: 10 }}>{signal.icon || '📍'}</Text>
-            <Text style={{ 
-              color: '#FFFFFF', 
-              fontSize: 16, 
-              fontWeight: '700',
-              flex: 1,
-            }}>
-              {signal.label}
-            </Text>
-            <Text style={{ 
-              color: '#FFFFFF', 
-              fontSize: 16, 
-              fontWeight: '600',
-              marginLeft: 8,
-            }}>
-              ×{signal.tap_total || signal.current_score || 0}
-            </Text>
-          </View>
-          
-          {index === 0 && hasMore && (
-            <Ionicons 
-              name={isExpanded ? 'chevron-up' : 'chevron-down'} 
-              size={20} 
-              color="#FFFFFF" 
-              style={{ marginLeft: 8 }}
-            />
-          )}
-        </TouchableOpacity>
-      );
-    };
-
-    // Empty state bar (matching PlaceDetailsScreen)
-    const renderEmptyBar = () => (
-      <TouchableOpacity 
-        onPress={handleAddReview}
-        activeOpacity={0.8}
-        style={{
-          backgroundColor: bgColor,
-          borderRadius: 12,
-          paddingVertical: 14,
-          paddingHorizontal: 16,
-          flexDirection: 'row',
-          alignItems: 'center',
-          marginBottom: 8,
-        }}
-      >
-        <Ionicons name={iconName as any} size={18} color="#FFFFFF" style={{ marginRight: 10 }} />
-        <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600', fontStyle: 'italic', opacity: 0.9 }}>
-          {categoryTitle} · Be the first to tap!
-        </Text>
-      </TouchableOpacity>
-    );
-
-    return (
-      <View style={{ marginBottom: 8 }}>
-        {hasSignals ? (
-          <>
-            {/* Top Signal (Always Visible) */}
-            {renderSolidSignalBar(signalsList[0], 0)}
-            
-            {/* Expanded Signals List */}
-            {isExpanded && signalsList.length > 1 && (
-              <View>
-                {signalsList.slice(1).map((signal, idx) => 
-                  renderSolidSignalBar(signal, idx + 1)
-                )}
-              </View>
-            )}
-          </>
-        ) : (
-          renderEmptyBar()
-        )}
-      </View>
-    );
   };
 
   // Render Key Info Tag
@@ -682,18 +547,7 @@ export default function RideDetailsScreen() {
 
         {/* Community Signals Section */}
         <View style={styles.section}>
-          <View style={styles.signalsCard}>
-            <Text style={styles.signalsCardTitle}>Community Signals</Text>
-            
-            {/* The Good - Blue */}
-            {renderSignalBar('best_for', 'The Good', signals.best_for, CATEGORY_COLORS.best_for, 'thumbs-up')}
-            
-            {/* The Vibe - Purple */}
-            {renderSignalBar('vibe', 'The Vibe', signals.vibe, CATEGORY_COLORS.vibe, 'sparkles')}
-            
-            {/* Heads Up - Orange */}
-            {renderSignalBar('heads_up', 'Heads Up', signals.heads_up, CATEGORY_COLORS.heads_up, 'alert-circle')}
-          </View>
+          <RideReviews id={ride.id} subcategory={ride.subcategory} />
         </View>
 
         {/* Been Here CTA */}
@@ -702,8 +556,6 @@ export default function RideDetailsScreen() {
             <Text style={styles.beenHereTitle}>Been here?</Text>
             <Text style={styles.beenHereSubtitle}>Share your experience to help others.</Text>
             
-            <Text style={styles.quickTapLabel}>QUICK TAP:</Text>
-            {/* Quick tap buttons could go here */}
           </View>
         </View>
       </ScrollView>
