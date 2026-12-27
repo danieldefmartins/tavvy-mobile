@@ -1,31 +1,36 @@
+/** Where a food truck or mobile service is now, and where it will be next. Shown on its place page. */
 import React from 'react';
-import {View,Text,TouchableOpacity,Linking,StyleSheet} from 'react-native';
-import {useTranslation} from 'react-i18next';
-import {useThemeContext} from '../contexts/ThemeContext';
-import {useOnTheGoDetails} from '../lib/useOnTheGoDetails';
-import {businessTime,safeBusinessUrl,validCoordinates} from '../lib/onthego';
-import type {MobilePlaceDetails} from '../lib/onthegoDetails';
-export default function OnTheGoStatus({canonicalPlaceId,tavvyPlaceId}:{canonicalPlaceId?:string;tavvyPlaceId?:string}) {
- const state=useOnTheGoDetails({canonicalPlaceId,tavvyPlaceId}); const {isDark}=useThemeContext();
- if(state.loading)return <Text style={{color:isDark?'#ccc':'#625e70',padding:12}}>Checking live location…</Text>;
- if(!state.data&&!state.error)return null;
- return <View>{state.error&&<TouchableOpacity accessibilityRole="button" onPress={state.retry}><Text style={{color:isDark?'#ffc5b7':'#a32f13',padding:12}}>{state.error} Retry</Text></TouchableOpacity>}{state.data&&<OnTheGoStatusContent data={state.data} loadMore={state.loadMore}/>}</View>;
+import { Linking, Text, TouchableOpacity, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { safeBusinessUrl, validCoordinates } from '../lib/onthego';
+import type { MobilePlaceDetails } from '../lib/onthegoDetails';
+import { clockWords, stopWords } from '../lib/onthegoWords';
+import { useOnTheGoDetails } from '../lib/useOnTheGoDetails';
+import { Chip, Chips, Heading, Hint, Note, Quiet, useStepColors } from './steps/StepScreen';
+
+export default function OnTheGoStatus({ canonicalPlaceId, tavvyPlaceId }: { canonicalPlaceId?: string; tavvyPlaceId?: string }) {
+  const copy = useReleaseCopy(), state = useOnTheGoDetails({ canonicalPlaceId, tavvyPlaceId });
+  if (state.loading || (!state.data && !state.error)) return null;
+  return <View>{!!state.error && <><Note>{copy('We could not load this. Check your internet and try again.')}</Note><Quiet text={copy('Try again')} onPress={state.retry} /></>}{state.data && <OnTheGoStatusContent data={state.data} loadMore={state.loadMore} />}</View>;
 }
-export function OnTheGoStatusContent({data,loadMore}:{data:MobilePlaceDetails;loadMore?:()=>void}) {
- const {isDark}=useThemeContext();const {i18n}=useTranslation();const [open,setOpen]=React.useState(!data.live);const [linkError,setLinkError]=React.useState('');
- const text={color:isDark?'#fff':'#17013a'},sub={color:isDark?'#b8b3c3':'#625e70',lineHeight:21};const {place,live,events}=data;
- const link=(title:string,url:string|null)=>url?<TouchableOpacity accessibilityRole="link" onPress={()=>{setLinkError('');void Linking.openURL(url).catch(()=>setLinkError('Unable to open this link. Please try again.'));}} style={styles.action}><Text style={{color:isDark?'#caafff':'#70059b',fontWeight:'600'}}>{title}</Text></TouchableOpacity>:null;
- const directions=(lat:number,lng:number)=>`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
- return <View style={[styles.card,{backgroundColor:isDark?'#1a1821':'#f7f5fa',borderColor:isDark?'#393343':'#dedbe4'}]}>
-  <Text style={[text,styles.heading]}>{live?'Live now':'Mobile business'}</Text>
-  {live?<><Text style={[text,{fontWeight:'600'}]}>{live.session_address||live.location_label}</Text><Text style={sub}>Live until {businessTime(live.scheduled_end_at,i18n.language)} · reported by the business</Text>{live.today_note&&<Text style={sub}>{live.today_note}</Text>}{link('Directions to current stop',directions(live.session_lat,live.session_lng))}</>:<Text style={sub}>No live location is being shared right now. Scheduled stops are plans; confirm with the business before travelling.</Text>}
-  {!!place.service_area&&<Text style={sub}>Service area: {place.service_area}</Text>}{!!place.hours_display&&<Text style={sub}>Usual hours: {place.hours_display}</Text>}{link(`Call ${place.phone}`,safeBusinessUrl(place.phone,'phone'))}
-  <View style={{flexDirection:'row',flexWrap:'wrap',gap:14}}>{['website','instagram','facebook','twitter','tiktok'].map(key=><View key={key}>{link(key==='twitter'?'X / Twitter':key.charAt(0).toUpperCase()+key.slice(1),safeBusinessUrl(place[key as keyof typeof place] as string))}</View>)}</View>
-  {!!live?.specials?.length&&<View style={{gap:8}}><Text style={[text,{fontWeight:'700'}]}>Today’s specials</Text>{live.specials.filter(s=>!s.valid_until||Date.parse(s.valid_until)>Date.now()).map(s=><View key={s.id}><Text style={text}>{s.title}</Text>{!!s.description&&<Text style={sub}>{s.description}</Text>}{!!s.valid_until&&<Text style={sub}>Until {businessTime(s.valid_until,i18n.language)}</Text>}</View>)}</View>}
-  {!!live?.items?.length&&<View style={{gap:8}}><Text style={[text,{fontWeight:'700'}]}>Available at this stop</Text>{live.items.map(item=><View key={item.id}><Text style={text}>{item.name}</Text>{!!item.description&&<Text style={sub}>{item.description}</Text>}</View>)}</View>}
-  <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={styles.action}><Text style={[text,{fontWeight:'700'}]}>Scheduled stops{events.length?` (${events.length}${data.has_more?'+':''})`:''} {open?'−':'+'}</Text></TouchableOpacity>
-  {open&&(!events.length?<Text style={sub}>No upcoming stops have been published.</Text>:events.map(e=><View key={e.id} style={styles.stop}><Text style={[text,{fontWeight:'600'}]}>{e.event_title||e.location_name}</Text><Text style={sub}>{businessTime(e.scheduled_start,i18n.language)} – {businessTime(e.scheduled_end,i18n.language)}</Text><Text style={sub}>{e.location_name}{e.location_address?` · ${e.location_address}`:''}</Text>{!!e.event_description&&<Text style={sub}>{e.event_description}</Text>}{validCoordinates(e.latitude,e.longitude)&&link('Directions to this stop',directions(e.latitude,e.longitude))}</View>))}
-  {open&&data.has_more&&loadMore&&<TouchableOpacity accessibilityRole="button" onPress={loadMore} style={styles.action}><Text style={text}>Show more stops</Text></TouchableOpacity>}{!!linkError&&<Text accessibilityRole="alert" style={sub}>{linkError}</Text>}
- </View>;
+const SOCIAL: [string, string][] = [['website', 'Website'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['twitter', 'X'], ['tiktok', 'TikTok']];
+export const LiveLine = ({ text }: { text: string }) => { const c = useStepColors(), green = c.panel === '#FFFFFF' ? '#0b6b57' : '#6fdcc0'; return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: green }} /><Text style={{ flex: 1, color: green, fontSize: 17, lineHeight: 23, fontWeight: '700' }}>{text}</Text></View>; };
+export function OnTheGoStatusContent({ data, loadMore }: { data: MobilePlaceDetails; loadMore?: () => void }) {
+  const copy = useReleaseCopy(), c = useStepColors(), locale = useTranslation().i18n.language || 'en', { place, live, events } = data, [failed, setFailed] = React.useState(false);
+  const open = (url: string) => { setFailed(false); void Linking.openURL(url).catch(() => setFailed(true)); }, directions = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, phone = safeBusinessUrl(place.phone, 'phone');
+  const big = { color: c.text, fontSize: 18, lineHeight: 24, fontWeight: '600' as const }, plain = { color: c.muted, fontSize: 16, lineHeight: 23 };
+  const item = (key: string, title: string, lines: (string | undefined | null | false)[], extra?: React.ReactNode) => <View key={key} style={{ paddingVertical: 8 }}><Text style={[big, { fontSize: 17 }]}>{title}</Text>{lines.filter(Boolean).map((line, n) => <Text key={n} style={plain}>{line}</Text>)}{extra}</View>;
+  const specials = (live?.specials || []).filter(special => !special.valid_until || Date.parse(special.valid_until) > Date.now()), links = SOCIAL.map(([key, label]) => [label, safeBusinessUrl(place[key as keyof typeof place] as string)] as const).filter(([, url]) => !!url);
+  const link = (label: string, url: string) => <TouchableOpacity key={label} accessibilityRole="link" onPress={() => open(url)} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: c.link, fontSize: 16, fontWeight: '600' }}>{label}</Text></TouchableOpacity>;
+  return <View style={{ backgroundColor: c.panel, borderRadius: 20, padding: 18, marginVertical: 14, gap: 6 }}>
+    {live ? <><LiveLine text={copy('Here until {{time}}').replace('{{time}}', clockWords(live.scheduled_end_at, locale))} /><Text style={big}>{live.session_address || live.location_label}</Text>{!!live.today_note && <Text style={plain}>{live.today_note}</Text>}</>
+      : <><Text style={big}>{copy('Not out right now')}</Text>{!events.length && <Text style={plain}>{copy('This business moves around. Its next stops will show here.')}</Text>}</>}
+    {(!!live || !!phone) && <View style={{ marginTop: 6 }}><Chips>{!!live && <Chip on text={copy('Directions')} onPress={() => open(directions(live.session_lat, live.session_lng))} />}{!!phone && <Chip on text={copy('Call')} onPress={() => open(phone)} />}</Chips></View>}
+    {specials.length > 0 && <View><Heading>{copy('Specials today')}</Heading>{specials.map(special => item(special.id, special.title, [special.description]))}</View>}
+    {!!live?.items?.length && <View><Heading>{copy('What they have today')}</Heading>{live.items.map(thing => item(thing.id, thing.name, [thing.description]))}</View>}
+    {events.length > 0 && <View><Heading>{copy('Coming stops')}</Heading>{events.map(event => item(event.id, event.event_title || event.location_name, [stopWords(event.scheduled_start, event.scheduled_end, copy, locale), event.location_address, event.event_description], validCoordinates(event.latitude, event.longitude) ? link(copy('Directions'), directions(event.latitude, event.longitude)) : null))}{data.has_more && !!loadMore && <Quiet text={copy('Show more')} onPress={loadMore} />}</View>}
+    {!!place.service_area && <Text style={plain}><Text style={{ color: c.text, fontWeight: '600' }}>{copy('Service area')}</Text> {place.service_area}</Text>}{!!place.hours_display && <Text style={plain}><Text style={{ color: c.text, fontWeight: '600' }}>{copy('Usual hours')}</Text> {place.hours_display}</Text>}
+    {links.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>{links.map(([label, url]) => link(copy(label), url!))}</View>}{failed && <Hint>{copy('That link did not open. Please try again.')}</Hint>}
+  </View>;
 }
-const styles=StyleSheet.create({card:{padding:16,borderWidth:1,borderRadius:18,marginVertical:12,gap:8},heading:{fontSize:18,fontWeight:'700'},action:{minHeight:44,justifyContent:'center'},stop:{borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:'#8886',paddingVertical:12,gap:5}});
