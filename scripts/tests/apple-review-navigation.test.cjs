@@ -17,14 +17,17 @@ function build(name, scope) {
   const code = ts.transpileModule(declaration(name), {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
   return new Function(...Object.keys(scope), `${code}; return ${name};`)(...Object.values(scope));
 }
-function harness(os, fail = false) {
+function harness(os, fail = false, sold = true) {
   const calls = [], form = {business_name:'Demo', phone:'1', email:'a@b.co', description:'', years:'', license:'', insured:false, radius:'25', specialties:[], trade:'cleaning', areaText:'Boston, MA', area:{city:'Boston',state:'MA',zip:'02110'}};
-  const run = build('save', {Platform:{OS:os}, form, mode:'join', user:{id:'u'}, providerId:'', DRAFT:'d', working:{current:false}, setBusy(){}, setSaved(){}, setProblem:text=>text&&calls.push(['problem',text]), console:{warn(){}},
+  const run = build('save', {IAP_ENABLED:sold, Platform:{OS:os}, form, mode:'join', user:{id:'u'}, providerId:'', DRAFT:'d', working:{current:false}, setBusy(){}, setSaved(){}, setProblem:text=>text&&calls.push(['problem',text]), console:{warn(){}},
     supabase:{from:table=>({insert:async row=>{calls.push(['insert',table,row.user_id]);return {error:fail?Error('offline'):null};}})}, AsyncStorage:{removeItem:async()=>{}}, navigation:{replace:route=>calls.push(['route',route])}});
   return {run,calls};
 }
 test('iOS registration creates the business before routing to StoreKit and never grants a subscription', async()=>{
   const h=harness('ios');await h.run();assert.deepEqual(h.calls,[['insert','pro_providers','u'],['route','ProsPaywall']]);
+});
+test('while plans are not sold in the app, iOS registration goes straight to the business page',async()=>{
+  const h=harness('ios',false,false);await h.run();assert.deepEqual(h.calls.at(-1),['route','ProsDashboard']);
 });
 test('failed registration keeps the form and does not navigate',async()=>{
   const h=harness('ios',true);await h.run();assert.equal(h.calls[1][0],'problem');assert.equal(h.calls.length,2);

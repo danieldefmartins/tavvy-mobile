@@ -8,6 +8,7 @@ import { Chip, Chips, Field, Heading, Main, Note, Quiet, Row, StepScreen, Title,
 import { useAuth } from '../../contexts/AuthContext';
 import { useCatalogCopy } from '../../hooks/useCatalogCopy';
 import { useReleaseCopy } from '../../hooks/useReleaseCopy';
+import { IAP_ENABLED } from '../../lib/iapConfig';
 import { FoundAddress } from '../../lib/geoSearch';
 import { supabase } from '../../lib/supabaseClient';
 
@@ -48,7 +49,7 @@ export default function ProBusinessForm({ mode, navigation }: { mode: 'join' | '
     try { ({ error } = mode === 'join' ? await supabase.from('pro_providers').insert({ ...record, user_id: user.id, provider_type: 'pro', is_active: true }) : await supabase.from('pro_providers').update({ ...record, updated_at: new Date().toISOString() }).eq('id', providerId).select('id').single()); } catch (failure) { error = failure; }
     working.current = false; setBusy(false);
     if (error) { console.warn('[pro business save]', error); setProblem('Your business was not saved. Everything you wrote is still here.'); return; }
-    if (mode === 'join') { await AsyncStorage.removeItem(DRAFT).catch(() => {}); /* Apple subscriptions go through StoreKit, which needs the business to exist first. */ navigation.replace(Platform.OS === 'ios' ? 'ProsPaywall' : 'ProsDashboard'); } else setSaved(true);
+    if (mode === 'join') { await AsyncStorage.removeItem(DRAFT).catch(() => {}); /* Apple subscriptions go through StoreKit, which needs the business to exist first. */ navigation.replace(Platform.OS === 'ios' && IAP_ENABLED ? 'ProsPaywall' : 'ProsDashboard'); } else setSaved(true);
   };
   const back = () => { if (step === 'trade' && mode === 'edit') setStep('details'); else if (step === 'details' && mode === 'join') setStep('trade'); else navigation.goBack(); };
   const complete = !!form.business_name.trim() && !!form.phone.trim() && /^\S+@\S+\.\S+$/.test(form.email.trim()) && !!form.areaText.trim() && (mode === 'edit' || (!!form.trade && !!form.area));

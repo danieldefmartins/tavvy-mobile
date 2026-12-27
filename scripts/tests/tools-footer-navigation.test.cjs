@@ -10,7 +10,7 @@ functions.forEach(collect);
 let dark = false;
 const React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children: children.flat().filter(Boolean) } }) };
 const scope = Object.fromEntries([...componentNames].filter(name => name !== 'AppsStack').map(name => [name, name]));
-Object.assign(scope, { useReleaseCopy: () => message => message, React, Tab: { Navigator: 'TabNavigator', Screen: 'TabScreen' }, MenuStackNav: { Navigator: 'AppsNavigator', Screen: 'AppsScreen' }, View: 'View', Ionicons: 'Ionicons', AddButton: 'AddButton', TabIconWithBadge: 'TabIconWithBadge', useThemeContext: () => ({ isDark: dark, theme: { textSecondary: dark ? '#CBD5E1' : '#475569' } }), useUnreadMessagesContext: () => ({ unreadCount: 0 }) });
+Object.assign(scope, { tabBarStyle: isDark => ({ backgroundColor: isDark ? 'dark' : 'light' }), useReleaseCopy: () => message => message, React, Tab: { Navigator: 'TabNavigator', Screen: 'TabScreen' }, MenuStackNav: { Navigator: 'AppsNavigator', Screen: 'AppsScreen' }, View: 'View', Ionicons: 'Ionicons', AddButton: 'AddButton', TabIconWithBadge: 'TabIconWithBadge', useThemeContext: () => ({ isDark: dark, theme: { textSecondary: dark ? '#CBD5E1' : '#475569' } }), useUnreadMessagesContext: () => ({ unreadCount: 0 }) });
 const code = functions.map(node => node.getText(tree)).join('\n') + '\nexport { TabNavigator, AppsStack };';
 const exportsUnderTest = {};
 new Function(...Object.keys(scope), 'exports', ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 } }).outputText)(...Object.values(scope), exportsUnderTest);
@@ -39,6 +39,6 @@ test('Tools uses nine themed dots and retains default tab and stack back behavio
       assert.equal(icon.props.style.flexWrap, undefined, 'fractional dot sizing must not create extra wrapped rows');
       assert.equal(icon.props.accessibilityElementsHidden, true);
     }
-    assert.equal(options.tabBarStyle.backgroundColor, isDark ? '#0F0F0F' : '#FAFAFA');
+    assert.equal(options.tabBarStyle.backgroundColor, isDark ? 'dark' : 'light');
   }
 });

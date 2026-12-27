@@ -25,7 +25,7 @@ export interface WeatherData {
 
 // Map WMO weather codes to conditions and Ionicons
 const weatherCodeMap: { [key: number]: { condition: string; icon: string } } = {
-  0: { condition: 'Clear', icon: 'sunny' },
+  0: { condition: 'Clear sky', icon: 'sunny' },
   1: { condition: 'Mostly Clear', icon: 'sunny' },
   2: { condition: 'Partly Cloudy', icon: 'partly-sunny' },
   3: { condition: 'Overcast', icon: 'cloudy' },
@@ -77,7 +77,7 @@ const formatHour = (isoString: string, index: number): string => {
 
 // Get icon for time of day
 const getIconForCode = (code: number, hour: number): string => {
-  const weather = weatherCodeMap[code] || { condition: 'Clear', icon: 'sunny' };
+  const weather = weatherCodeMap[code] || { condition: 'Clear sky', icon: 'sunny' };
   // Use night icons for nighttime (before 6am or after 8pm)
   if ((hour < 6 || hour >= 20) && weather.icon === 'sunny') {
     return 'moon';
@@ -132,7 +132,7 @@ export const fetchWeatherData = async (
 
     // Get current weather info
     const currentWeather = weather.current;
-    const weatherInfo = weatherCodeMap[currentWeather.weather_code] || { condition: 'Clear', icon: 'sunny' };
+    const weatherInfo = weatherCodeMap[currentWeather.weather_code] || { condition: 'Clear sky', icon: 'sunny' };
     
     // Get AQI
     const aqi = airQuality?.current?.us_aqi || 0;
@@ -152,26 +152,7 @@ export const fetchWeatherData = async (
     };
   } catch (error) {
     // Network errors are expected when offline - return null silently
-    // The caller will use getDefaultWeatherData() as fallback
+    // The screen says plainly that the weather could not load.
     return null;
   }
 };
-
-/**
- * Get default/fallback weather data
- */
-export const getDefaultWeatherData = (): WeatherData => ({
-  temp: 72,
-  feelsLike: 70,
-  high: 78,
-  low: 65,
-  condition: 'Sunny',
-  icon: 'sunny',
-  hourly: [
-    { time: 'Now', temp: 72, icon: 'sunny' },
-    { time: '11AM', temp: 74, icon: 'sunny' },
-    { time: '12PM', temp: 76, icon: 'partly-sunny' },
-    { time: '1PM', temp: 78, icon: 'partly-sunny' },
-  ],
-  airQuality: { status: 'Good', aqi: 32 },
-});

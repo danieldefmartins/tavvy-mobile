@@ -181,11 +181,13 @@ export async function searchSuggestions(query: string, limit = 8, userLocation?:
  * @param userLocation - User's location for biasing
  * @param countryCode - Country code to restrict results (default: 'us')
  */
+/** "100 North Magnolia Avenue", never just "100". */
+const shortAddress = (full: string) => { const parts = full.split(',').map(part => part.trim()); return /^\d+[a-z]?$/i.test(parts[0]) && parts[1] ? `${parts[0]} ${parts[1]}` : parts[0]; };
 export async function searchAddresses(
   query: string,
   limit: number = 5,
   userLocation?: { latitude: number; longitude: number },
-  countryCode: string = 'us'
+  countryCode: string = ''
 ): Promise<AddressSuggestion[]> {
   if (!query || query.trim().length < 3) {
     return [];
@@ -251,7 +253,7 @@ export async function searchAddresses(
     const suggestions = results.map((r: any) => ({
       id: r.place_id,
       displayName: r.display_name,
-      shortName: r.display_name.split(',')[0],
+      shortName: shortAddress(r.display_name),
       latitude: parseFloat(r.lat),
       longitude: parseFloat(r.lon),
       type: r.type,
@@ -302,7 +304,7 @@ async function searchAddressesUnbounded(
     return results.map((r: any) => ({
       id: r.place_id,
       displayName: r.display_name,
-      shortName: r.display_name.split(',')[0],
+      shortName: shortAddress(r.display_name),
       latitude: parseFloat(r.lat),
       longitude: parseFloat(r.lon),
       type: r.type,

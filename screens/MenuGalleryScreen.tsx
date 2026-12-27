@@ -19,7 +19,6 @@ import {
   FlatList,
   ScrollView,
   useWindowDimensions,
-  ActivityIndicator,
   StatusBar,
   Share,
   NativeSyntheticEvent,
@@ -35,8 +34,8 @@ import {dietaryMatch,DIETARY_FILTERS,DietaryFilter} from '../lib/placePresentati
 import design from '../config/design.json';
 import { supabase } from '../lib/supabaseClient';
 import { withScreenErrorBoundary } from '../components/ScreenErrorBoundary';
-
-
+import { Hint, Main, Note, Quiet, StepScreen, Title } from '../components/steps/StepScreen';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 
 // ===== TYPES =====
 
@@ -99,15 +98,15 @@ type RouteParams = {
 
 const DIETARY_LABELS: Record<string, { icon: string; label: string }> = {
   vegan: { icon: '🌱', label: 'Vegan' },
-  vegetarian: { icon: '🌱', label: 'Veggie' },
-  'gluten-free': { icon: '🌾', label: 'GF' },
-  gluten_free: { icon: '🌾', label: 'GF' },
-  gf: { icon: '🌾', label: 'GF' },
-  dairy_free: { icon: '🥛', label: 'DF' },
-  nut_free: { icon: '🌰', label: 'NF' },
+  vegetarian: { icon: '🌱', label: 'Vegetarian' },
+  'gluten-free': { icon: '🌾', label: 'Gluten-free' },
+  gluten_free: { icon: '🌾', label: 'Gluten-free' },
+  gf: { icon: '🌾', label: 'Gluten-free' },
+  dairy_free: { icon: '🥛', label: 'Dairy-free' },
+  nut_free: { icon: '🌰', label: 'Nut-free' },
   spicy: { icon: '🌶️', label: 'Spicy' },
   'spicy-2': { icon: '🌶️🌶️', label: 'Spicy' },
-  'spicy-3': { icon: '🌶️🌶️🌶️', label: 'Hot' },
+  'spicy-3': { icon: '🌶️🌶️🌶️', label: 'Very spicy' },
 };
 
 const PERIOD_LABELS: Record<MealPeriod, string> = {
@@ -119,7 +118,7 @@ const PERIOD_LABELS: Record<MealPeriod, string> = {
 };
 
 function MenuGalleryScreen() {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<any>(), copy = useReleaseCopy();
   const { width: SCREEN_WIDTH, height, fontScale } = useWindowDimensions();
   const { isDark } = useThemeContext();
   const [stageHeight, setStageHeight] = useState(height);
@@ -238,7 +237,7 @@ function MenuGalleryScreen() {
         }
       }
     } catch (error) {
-      setLoadError('This menu could not be loaded. Please try again.');
+      setLoadError('This menu could not load. Check your internet and try again.');
     } finally {
       setLoading(false);
     }
@@ -290,7 +289,7 @@ function MenuGalleryScreen() {
   const handleShareDish = async (item: MenuItem) => {
     const shareUrl = `https://tavvy.com/place/${placeId}/menu-gallery?dish=${item.id}`;
     const priceStr = formatPrice(item.price, item.price_label);
-    const shareText = `${item.name} at ${placeName}${priceStr ? ` — ${priceStr}` : ''}`;
+    const shareText = `${placeName ? copy('{{dish}} at {{place}}').replace('{{dish}}', () => item.name).replace('{{place}}', () => placeName) : item.name}${priceStr ? ` · ${priceStr}` : ''}`;
     try {
       await Share.share({
         message: `${shareText}\n${shareUrl}`,
@@ -312,16 +311,16 @@ function MenuGalleryScreen() {
       <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
         <View style={{ height: Math.min(stageHeight * 0.44, 420) }} />
         <View style={styles.photoText}>
-          {dimmed && <Text style={styles.photoNote}>{match === 'unknown' ? 'Dietary information not confirmed for these filters' : 'Other dish — does not match selected filters'}</Text>}
-          {(item.is_popular || item.is_new) && <View style={styles.dietaryRow}>{item.is_popular && <Text style={[styles.photoBadge, styles.photoBadgeFire]}>🔥 Popular</Text>}{item.is_new && <Text style={[styles.photoBadge, styles.photoBadgeNew]}>✨ New</Text>}</View>}
-          {picture.illustration && <Text style={styles.illustrationTag}>Illustration</Text>}
+          {dimmed && <Text style={styles.photoNote}>{copy(match === 'unknown' ? 'The menu does not say if this fits your choice. Ask the restaurant.' : 'This dish does not fit your choice.')}</Text>}
+          {(item.is_popular || item.is_new) && <View style={styles.dietaryRow}>{item.is_popular && <Text style={[styles.photoBadge, styles.photoBadgeFire]}>🔥 {copy('Popular')}</Text>}{item.is_new && <Text style={[styles.photoBadge, styles.photoBadgeNew]}>✨ {copy('New')}</Text>}</View>}
+          {picture.illustration && <Text style={styles.illustrationTag}>{copy('Illustration')}</Text>}
           {!!item.category_name && <Text style={styles.photoCategory}>{item.category_name}</Text>}
           <Text style={styles.photoName} accessibilityRole="header">{item.name}</Text>
           {!!item.description && <Text style={styles.photoDesc}>{item.description}</Text>}
-          {!!item.dietary_tags?.length && <View style={styles.dietaryRow}>{item.dietary_tags.map(tag => { const info = DIETARY_LABELS[tag.toLowerCase()]; return <Text key={tag} style={styles.photoDietPill}>{info ? `${info.icon} ${info.label}` : tag.replace(/[_-]/g, ' ')}</Text>; })}</View>}
+          {!!item.dietary_tags?.length && <View style={styles.dietaryRow}>{item.dietary_tags.map(tag => { const info = DIETARY_LABELS[tag.toLowerCase()]; return <Text key={tag} style={styles.photoDietPill}>{info ? `${info.icon} ${copy(info.label)}` : tag.replace(/[_-]/g, ' ')}</Text>; })}</View>}
           <View style={styles.photoActions}>
-            <Text style={styles.photoPrice}>{priceStr || 'Price not listed'}</Text>
-            <TouchableOpacity style={styles.glassBtnLg} onPress={() => handleShareDish(item)} accessibilityRole="button" accessibilityLabel={`Share ${item.name}`}><Ionicons name="share-outline" size={20} color="#fff" /></TouchableOpacity>
+            <Text style={styles.photoPrice}>{priceStr || copy('Price not listed')}</Text>
+            <TouchableOpacity style={styles.glassBtnLg} onPress={() => handleShareDish(item)} accessibilityRole="button" accessibilityLabel={`${copy('Share')}: ${item.name}`}><Ionicons name="share-outline" size={20} color="#fff" /></TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -331,32 +330,11 @@ function MenuGalleryScreen() {
   // Back returns to wherever the menu was opened from (Food Menu tool, place page, search); the place page is only the fallback.
   const goBack = () => { if (navigation.canGoBack?.()) navigation.goBack(); else navigation.navigate('PlaceDetails', { placeId }); };
 
-  const menuDestinations=<TouchableOpacity style={styles.destinationButton} accessibilityRole="button" onPress={()=>navigation.navigate('PlaceDetails',{placeId})}><Text style={styles.destinationText}>← Back to restaurant</Text></TouchableOpacity>;
-
-  // Loading state
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <StatusBar barStyle={isDark && !textMenu ? 'light-content' : 'dark-content'} />
-        <ActivityIndicator size="large" color="#8A05BE" />
-      </View>
-    );
-  }
-
-  // No menu state
-  if (noMenu || loadError) {
-    return (
-      <View style={styles.shell}>
-        <StatusBar barStyle={isDark && !textMenu ? 'light-content' : 'dark-content'} />
-        <SafeAreaView style={styles.emptyContainer}>
-          <Text style={styles.emptyText} accessibilityRole={loadError ? 'alert' : undefined}>{loadError || 'No menu available yet.'}</Text>
-          {!!loadError && <TouchableOpacity style={styles.goBackButton} onPress={() => loadMenu(placeId)} accessibilityRole="button"><Text style={styles.goBackButtonText}>Try again</Text></TouchableOpacity>}
-
-          {menuDestinations}
-        </SafeAreaView>
-      </View>
-    );
-  }
+  if (loading || noMenu || loadError) return <StepScreen step={0} of={0} onBack={goBack}>
+    <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+    {loading ? <Hint>{copy('Loading…')}</Hint> : loadError ? <><Note>{copy(loadError)}</Note><Main text={copy('Try again')} onPress={() => void loadMenu(placeId)} /></> : <><Title kicker={placeName}>{copy('No menu here yet')}</Title><Hint>{copy('This restaurant has not added its menu to Tavvy.')}</Hint></>}
+    <Quiet text={copy('Open the restaurant’s page')} onPress={() => navigation.navigate('PlaceDetails', { placeId })} />
+  </StepScreen>;
 
   const total = filteredItems.length;
   const categoryPills = categories.filter(cat => activePeriod === 'all' || cat.meal_period === activePeriod || cat.meal_period === 'all_day' || !cat.meal_period);
@@ -367,24 +345,24 @@ function MenuGalleryScreen() {
       <Text style={[photoMode ? styles.glassPillText : styles.catPillText, active && (diet ? styles.dietPillTextActive : photoMode ? styles.glassPillTextActive : styles.catPillTextActive)]}>{label}</Text>
     </TouchableOpacity>
   );
-  const menuPills = <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 6, paddingRight: 8 }} accessibilityLabel="Menu filters">
-    {pill('all', 'All', activePeriod === 'all' && activeCategory === 'all', () => { setActivePeriod('all'); setActiveCategory('all'); })}
-    {availablePeriods.filter(period => period !== 'all').map(period => pill(`period-${period}`, PERIOD_LABELS[period], activePeriod === period, () => setActivePeriod(activePeriod === period ? 'all' : period)))}
+  const menuPills = <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 6, paddingRight: 8 }} accessibilityLabel={copy('Menu sections')}>
+    {pill('all', copy('All'), activePeriod === 'all' && activeCategory === 'all', () => { setActivePeriod('all'); setActiveCategory('all'); })}
+    {availablePeriods.filter(period => period !== 'all').map(period => pill(`period-${period}`, copy(PERIOD_LABELS[period]), activePeriod === period, () => setActivePeriod(activePeriod === period ? 'all' : period)))}
     {categoryPills.map(cat => pill(`cat-${cat.id}`, cat.name, activeCategory === cat.id, () => setActiveCategory(activeCategory === cat.id ? 'all' : cat.id)))}
   </ScrollView>;
-  const dietaryPills = <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{DIETARY_FILTERS.map(filter => pill(`diet-${filter.key}`, filter.label, activeFilters.includes(filter.key), () => { setShowOtherDishes(false); setActiveFilters(old => old.includes(filter.key) ? old.filter(f => f !== filter.key) : [...old, filter.key]); }, true))}</View>;
+  const dietaryPills = <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{DIETARY_FILTERS.map(filter => pill(`diet-${filter.key}`, copy(filter.label), activeFilters.includes(filter.key), () => { setShowOtherDishes(false); setActiveFilters(old => old.includes(filter.key) ? old.filter(f => f !== filter.key) : [...old, filter.key]); }, true))}</View>;
   const dietaryResult = activeFilters.length > 0 && <View style={photoMode ? styles.photoPanel : { marginTop: 8 }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
-      <Text style={{ color: photoMode ? '#fff' : palette.text, fontWeight: '700' }}>{matchingCount} dishes match</Text>
-      <TouchableOpacity accessibilityRole="button" onPress={() => { setActiveFilters([]); setShowOtherDishes(false); }} style={{ paddingVertical: 8 }}><Text style={{ color: photoMode ? '#fff' : palette.link, textDecorationLine: 'underline' }}>Clear</Text></TouchableOpacity>
-      <TouchableOpacity accessibilityRole="button" onPress={() => setShowOtherDishes(!showOtherDishes)} style={{ paddingVertical: 8 }}><Text style={{ color: photoMode ? '#fff' : palette.link, textDecorationLine: 'underline' }}>{showOtherDishes ? 'Matches only' : 'Other dishes'}</Text></TouchableOpacity>
+      <Text style={{ color: photoMode ? '#fff' : palette.text, fontSize: 16, fontWeight: '700' }}>{copy(matchingCount === 1 ? '1 dish fits' : '{{count}} dishes fit').replace('{{count}}', String(matchingCount))}</Text>
+      <TouchableOpacity accessibilityRole="button" onPress={() => { setActiveFilters([]); setShowOtherDishes(false); }} style={{ paddingVertical: 8 }}><Text style={{ color: photoMode ? '#fff' : palette.link, fontSize: 16, textDecorationLine: 'underline' }}>{copy('Clear')}</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" onPress={() => setShowOtherDishes(!showOtherDishes)} style={{ paddingVertical: 8 }}><Text style={{ color: photoMode ? '#fff' : palette.link, fontSize: 16, textDecorationLine: 'underline' }}>{copy(showOtherDishes ? 'Hide the others' : 'Show the others')}</Text></TouchableOpacity>
     </View>
-    <Text style={{ color: photoMode ? 'rgba(255,255,255,0.7)' : palette.textSecondary, fontSize: 13 }}>Missing tags mean unknown. Ask the restaurant about allergies.</Text>
+    <Text style={{ color: photoMode ? 'rgba(255,255,255,0.7)' : palette.textSecondary, fontSize: 15, lineHeight: 21 }}>{copy('Menus can miss things. If you have an allergy, ask the restaurant.')}</Text>
   </View>;
 
   const viewSwitch = appearance.guestMenus === 'both' && <View style={[styles.viewSwitch, { borderColor: photoMode ? 'rgba(255,255,255,0.3)' : palette.border, backgroundColor: photoMode ? 'rgba(0,0,0,0.45)' : 'transparent' }]}>
-    {([['list', 'Text', 'Text menu'], ['photos', 'Photos', 'Photo menu']] as const).map(([mode, label, name]) => { const on = viewMode === mode; return <TouchableOpacity key={mode} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => setViewMode(mode)}
-      style={[styles.viewOption, on && { backgroundColor: photoMode ? '#fff' : '#28251F' }]}><Text style={{ fontSize: 14, fontWeight: '600', color: photoMode ? (on ? '#111' : '#fff') : on ? '#fff' : palette.text }}>{label}</Text></TouchableOpacity>; })}
+    {([['list', 'Text', 'Text menu'], ['photos', 'Photos', 'Photo menu']] as const).map(([mode, label, name]) => { const on = viewMode === mode; return <TouchableOpacity key={mode} accessibilityRole="button" accessibilityLabel={copy(name)} accessibilityState={{ selected: on }} onPress={() => setViewMode(mode)}
+      style={[styles.viewOption, on && { backgroundColor: photoMode ? '#fff' : '#28251F' }]}><Text style={{ fontSize: 15, fontWeight: '600', color: photoMode ? (on ? '#111' : '#fff') : on ? '#fff' : palette.text }}>{copy(label)}</Text></TouchableOpacity>; })}
   </View>;
 
   if (photoMode) {
@@ -411,20 +389,20 @@ function MenuGalleryScreen() {
             snapToAlignment="start"
           />
         ) : (
-          <View style={styles.emptyItems}><Text style={styles.emptyItemsTextDark}>No matching dishes. Clear filters or show other dishes.</Text></View>
+          <View style={styles.emptyItems}><Text style={styles.emptyItemsTextDark}>{copy('No dishes fit your choice. Clear it to see the whole menu.')}</Text></View>
         )}
 
         {/* Floating bar and filters over the photo */}
         <SafeAreaView edges={['top']} style={styles.photoTop} pointerEvents="box-none">
           <LinearGradient colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
           <View style={styles.photoTopRow}>
-            <TouchableOpacity style={styles.glassBtn} onPress={goBack} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={22} color="#fff" /></TouchableOpacity>
-            <Text style={styles.photoPosition} accessibilityLiveRegion="polite">{filteredItems.length ? `${activeIndex + 1} / ${total}` : '0 dishes'}</Text>
+            <TouchableOpacity style={styles.glassBtn} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy('Back')}><Ionicons name="chevron-back" size={22} color="#fff" /></TouchableOpacity>
+            <Text style={styles.photoPosition} accessibilityLiveRegion="polite">{filteredItems.length ? `${activeIndex + 1} / ${total}` : ''}</Text>
             {viewSwitch || <View style={styles.glassBtnSpacer} />}
           </View>
           <View style={styles.photoFilterRow}>
             {menuPills}
-            <TouchableOpacity style={[styles.glassBtn, activeFilters.length > 0 && styles.glassBtnOn]} onPress={() => setShowDietary(open => !open)} accessibilityRole="button" accessibilityLabel="Dietary filters" accessibilityState={{ expanded: showDietary }}><Ionicons name="funnel-outline" size={18} color={activeFilters.length ? '#111' : '#fff'} /></TouchableOpacity>
+            <TouchableOpacity style={[styles.glassBtn, activeFilters.length > 0 && styles.glassBtnOn]} onPress={() => setShowDietary(open => !open)} accessibilityRole="button" accessibilityLabel={copy('Allergies and diets')} accessibilityState={{ expanded: showDietary }}><Ionicons name="funnel-outline" size={18} color={activeFilters.length ? '#111' : '#fff'} /></TouchableOpacity>
           </View>
           {showDietary && <View style={styles.photoPanel}>{dietaryPills}</View>}
           {dietaryResult}
@@ -437,7 +415,7 @@ function MenuGalleryScreen() {
   const dayDish = menu?.dish_of_day_id ? allItems.find(item => item.id === menu.dish_of_day_id) : undefined;
   // ===== Text menu (categories + items, same layout as tavvy.com) =====
   const notices = [menu?.happy_hour_enabled && menu.happy_hour_text ? [menu.happy_hour_text, menu.happy_hour_times].filter(Boolean).join(' · ') : null, menu?.promo_banner_enabled ? menu.promo_banner_text : null, menu?.seasonal_special_enabled ? menu.seasonal_special_text : null,
-    chefDish ? `Chef’s pick · ${chefDish.name}` : null, dayDish ? `Dish of the day · ${dayDish.name}` : null].filter(Boolean) as string[];
+    chefDish ? `${copy('Chef’s pick')} · ${chefDish.name}` : null, dayDish ? `${copy('Dish of the day')} · ${dayDish.name}` : null].filter(Boolean) as string[];
   return (
     <View style={styles.shell}>
       <StatusBar barStyle={isDark && !textMenu ? 'light-content' : 'dark-content'} />
@@ -445,11 +423,11 @@ function MenuGalleryScreen() {
       {/* Top Navigation */}
       <SafeAreaView edges={['top']} style={styles.navSafeArea}>
         <View style={styles.nav}>
-          <TouchableOpacity style={styles.navBack} onPress={() => goBack()} accessibilityRole="button" accessibilityLabel="Back">
+          <TouchableOpacity style={styles.navBack} onPress={() => goBack()} accessibilityRole="button" accessibilityLabel={copy('Back')}>
             <Ionicons name="arrow-back" size={24} color={palette.text} />
           </TouchableOpacity>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.navTitle} numberOfLines={1}>{menu?.name || `${placeName} Menu`}</Text>
+            <Text style={styles.navTitle} numberOfLines={1}>{menu?.name || copy('Menu')}</Text>
             {!!placeName && <Text style={styles.navSubtitle} numberOfLines={1}>{placeName}</Text>}
           </View>
           {viewSwitch || <View style={styles.navBack} />}
@@ -459,7 +437,7 @@ function MenuGalleryScreen() {
       {/* Meal periods / categories + dietary filter icon (panel opens on demand, like the web) */}
       <View style={styles.filterBar}>
         <View style={{ flex: 1, minWidth: 0 }}>{menuPills}</View>
-        <TouchableOpacity style={[styles.filterBtn, activeFilters.length > 0 && styles.filterBtnOn]} onPress={() => setShowDietary(open => !open)} accessibilityRole="button" accessibilityLabel="Dietary filters" accessibilityState={{ expanded: showDietary }}>
+        <TouchableOpacity style={[styles.filterBtn, activeFilters.length > 0 && styles.filterBtnOn]} onPress={() => setShowDietary(open => !open)} accessibilityRole="button" accessibilityLabel={copy('Allergies and diets')} accessibilityState={{ expanded: showDietary }}>
           <Ionicons name="funnel-outline" size={18} color={activeFilters.length ? design.primary : palette.textSecondary} />
           {activeFilters.length > 0 && <View style={styles.filterCount}><Text style={styles.filterCountText}>{activeFilters.length}</Text></View>}
         </TouchableOpacity>
@@ -469,12 +447,12 @@ function MenuGalleryScreen() {
 
       <FlatList ref={menuListRef} onContentSizeChange={() => { if (!pendingDishScroll.current || !route.params.dishId) return; const index = filteredItems.findIndex(item => item.id === route.params.dishId); if (index >= 0) { pendingDishScroll.current = false; menuListRef.current?.scrollToIndex({index,animated:false}); } }} onScrollToIndexFailed={info => { menuListRef.current?.scrollToOffset({offset:info.averageItemLength*info.index,animated:false}); }} data={filteredItems} keyExtractor={i=>i.id} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
         ListHeaderComponent={<View style={{ paddingVertical: 16, gap: 8 }}>{[menu?.welcome_message, ...notices].filter(Boolean).map(line => <Text key={line} style={{ color: palette.textSecondary, fontFamily: menuFont, fontSize: 15, lineHeight: 23, textAlign: 'center' }}>{line}</Text>)}</View>}
-        ListEmptyComponent={<Text style={styles.emptyItemsText}>No matching dishes. Clear filters or show other dishes.</Text>}
+        ListEmptyComponent={<Text style={styles.emptyItemsText}>{copy('No dishes fit your choice. Clear it to see the whole menu.')}</Text>}
         renderItem={({item,index})=>{
           const first = index === 0 || filteredItems[index-1]?.category_id !== item.category_id;
           const category = first ? categories.find(c => c.id === item.category_id) : undefined;
           const price = formatPrice(item.price, item.price_label);
-          const icons = (item.dietary_tags || []).map(tag => DIETARY_LABELS[tag.toLowerCase()]?.label || tag.replace(/[_-]/g, ' ')).join(' · ');
+          const icons = (item.dietary_tags || []).map(tag => { const info = DIETARY_LABELS[tag.toLowerCase()]; return info ? copy(info.label) : tag.replace(/[_-]/g, ' '); }).join(' · ');
           const highlighted = route.params.dishId === item.id;
           return <View>
             {first && <View style={[styles.categoryHeader, { borderBottomWidth: 0, marginTop: 24 }]}>
@@ -487,12 +465,12 @@ function MenuGalleryScreen() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={styles.itemNameRow}>
                   <Text style={styles.itemNameText}>{item.name}</Text>
-                  {item.is_popular && <Text style={styles.badgePopular}>Popular</Text>}
-                  {item.is_new && <Text style={styles.badgeNew}>New</Text>}
-                  <TouchableOpacity style={styles.itemShare} onPress={() => handleShareDish(item)} accessibilityRole="button" accessibilityLabel={`Share ${item.name}`} hitSlop={8}><Ionicons name="share-outline" size={16} color={palette.textSecondary} /></TouchableOpacity>
+                  {item.is_popular && <Text style={styles.badgePopular}>{copy('Popular')}</Text>}
+                  {item.is_new && <Text style={styles.badgeNew}>{copy('New')}</Text>}
+                  <TouchableOpacity style={styles.itemShare} onPress={() => handleShareDish(item)} accessibilityRole="button" accessibilityLabel={`${copy('Share')}: ${item.name}`} hitSlop={8}><Ionicons name="share-outline" size={16} color={palette.textSecondary} /></TouchableOpacity>
                 </View>
                 {!!item.description && <Text style={styles.itemDescText} numberOfLines={expandedItem === item.id ? undefined : 2}>{item.description}</Text>}
-                {(!!price || !!icons) && <View style={styles.itemMeta}>{!!price && <Text style={styles.itemPriceText}>{price}</Text>}{!!icons && <Text style={[styles.itemDietary, { letterSpacing: 0, color: palette.textSecondary, fontSize: 13 }]}>{icons}</Text>}</View>}
+                {(!!price || !!icons) && <View style={styles.itemMeta}>{!!price && <Text style={styles.itemPriceText}>{price}</Text>}{!!icons && <Text style={[styles.itemDietary, { letterSpacing: 0, color: palette.textSecondary, fontSize: 15 }]}>{icons}</Text>}</View>}
               </View>
             </TouchableOpacity>
           </View>;
@@ -509,89 +487,39 @@ const makeStyles = (palette: typeof design.light, width: number) => StyleSheet.c
   viewSwitch: { flexDirection: 'row', borderWidth: 1, borderRadius: 24, padding: 2 },
   viewOption: { minHeight: 40, paddingHorizontal: 13, borderRadius: 20, justifyContent: 'center' },
   glassBtnSpacer: { width: 44, height: 44 },
-  illustrationTag: { alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(0,0,0,0.62)', color: '#fff', fontSize: 12 },
-  loadingContainer: { flex: 1, backgroundColor: palette.background, alignItems: 'center', justifyContent: 'center' },
-  emptyContainer: { flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 16 },
-  emptyText: { color: palette.textSecondary, fontSize: 16, textAlign: 'center' },
-  goBackButton: { minHeight: 44, padding: 12, borderWidth: 1, borderColor: palette.border, borderRadius: 16 },
-  goBackButtonText: { color: palette.link, fontSize: 16 },
+  illustrationTag: { alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(0,0,0,0.62)', color: '#fff', fontSize: 15 },
   navSafeArea: { backgroundColor: palette.background },
   nav: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 },
   navBack: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   navTitle: { flex: 1, minWidth: 0, flexShrink: 1, fontSize: 17, fontWeight: '600', color: palette.text, textAlign: 'center' },
-  destinations: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12, maxWidth: '100%' },
-  destinationButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, maxWidth: '100%', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
-  destinationText: { color: palette.link, fontSize: 14, flexShrink: 1 },
   filters: { paddingHorizontal: 16, paddingBottom: 12 },
-  periods: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
-  periodBtn: { minHeight: 44, maxWidth: width - 32, justifyContent: 'center', padding: 12, borderRadius: 20, backgroundColor: palette.surfaceElevated },
-  periodBtnActive: { backgroundColor: design.primary },
-  periodBtnText: { fontSize: 14, color: palette.textSecondary, flexShrink: 1 },
-  periodBtnTextActive: { color: '#fff' },
-  categoriesScroll: { flexGrow: 0 }, categoriesContent: { gap: 8, paddingBottom: 2, alignItems: 'flex-start' },
   catPill: { maxWidth: width - 48, minHeight: 44, justifyContent: 'center', padding: 12, borderWidth: 1, borderColor: palette.border, borderRadius: 20 },
   catPillActive: { backgroundColor: design.primary, borderColor: design.primary },
-  catPillText: { fontSize: 14, color: palette.textSecondary, flexShrink: 1 }, catPillTextActive: { color: '#fff' },
-  gallery: { flex: 1, minHeight: 0 }, card: { width, flex: 1 }, cardContent: { flexGrow: 1, paddingBottom: 24 },
-  details: { padding: 20, gap: 12, backgroundColor: palette.surface, minWidth: 0 },
-  dishName: { fontSize: 26, fontWeight: '800', color: palette.text, flexShrink: 1 },
-  dishDescription: { fontSize: 16, color: palette.textSecondary, flexShrink: 1 },
-  priceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' },
-  priceText: { color: palette.text, fontSize: 18, fontWeight: '700', flexGrow: 1, flexShrink: 1, flexBasis: 160 },
-  shareBtn: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingVertical: 8, alignItems: 'center', maxWidth: '100%' },
-  shareText: { color: palette.link, fontSize: 16, flexShrink: 1 },
+  catPillText: { fontSize: 15, color: palette.textSecondary, flexShrink: 1 },
+  catPillTextActive: { color: '#fff' },
   dietaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  badge: { maxWidth: '100%', flexShrink: 1, color: palette.textSecondary, backgroundColor: palette.surfaceElevated, padding: 8, borderRadius: 12, fontSize: 13 },
-  counterText: { color: palette.textSecondary, fontSize: 13, marginTop: 8 },
   emptyItems: { flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center' },
   emptyItemsText: { color: palette.textSecondary, fontSize: 16, textAlign: 'center' },
-  // Text menu chrome (matches tavvy.com /place/:id/menu)
-  navSubtitle: { fontSize: 12, color: palette.textSecondary, textAlign: 'center', marginTop: 1 },
+  navSubtitle: { fontSize: 15, color: palette.textSecondary, textAlign: 'center', marginTop: 1 },
   filterBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.border },
   filterBtn: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   filterBtnOn: { borderWidth: 2, borderColor: design.primary, backgroundColor: 'rgba(138,5,190,0.08)' },
-  filterCount: { position: 'absolute', top: -5, right: -5, width: 16, height: 16, borderRadius: 8, backgroundColor: design.primary, alignItems: 'center', justifyContent: 'center' },
-  filterCountText: { color: '#fff', fontSize: 10, fontWeight: '700' },
-  listCover: { height: 160, borderRadius: 14, overflow: 'hidden', marginTop: 14, marginBottom: 4 },
+  filterCount: { position: 'absolute', top: -9, right: -9, width: 22, height: 22, borderRadius: 11, backgroundColor: design.primary, alignItems: 'center', justifyContent: 'center' },
+  filterCountText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   categoryHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 28, marginBottom: 12, paddingBottom: 12, borderBottomWidth: 2, borderBottomColor: palette.border },
-  categoryImg: { width: 56, height: 56, borderRadius: 12 },
-  categoryName: { color: palette.text, fontSize: 13, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
   categoryNameText: { color: palette.text, fontSize: 26, fontWeight: '500', lineHeight: 32 },
-  categoryDesc: { color: palette.textSecondary, fontSize: 14, fontStyle: 'italic', marginTop: 3 },
+  categoryDesc: { color: palette.textSecondary, fontSize: 15, fontStyle: 'italic', marginTop: 3 },
   itemRow: { flexDirection: 'row', gap: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: palette.border },
   itemRowHighlighted: { backgroundColor: 'rgba(138,5,190,0.08)', borderRadius: 8, paddingHorizontal: 8 },
   itemNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  itemName: { color: palette.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
   itemNameText: { color: palette.text, fontSize: 21, fontWeight: '500', lineHeight: 27, flexShrink: 1 },
-  badgePopular: { fontSize: 11, fontWeight: '700', color: '#fff', backgroundColor: '#f97316', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
-  badgeNew: { fontSize: 12, fontWeight: '700', color: design.primary },
+  badgePopular: { fontSize: 15, fontWeight: '700', color: '#fff', backgroundColor: '#f97316', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
+  badgeNew: { fontSize: 15, fontWeight: '700', color: design.primary },
   itemShare: { marginLeft: 'auto', width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
-  itemDesc: { color: palette.textSecondary, fontSize: 14, lineHeight: 21, fontStyle: 'italic', marginTop: 4 },
   itemDescText: { color: palette.textSecondary, fontSize: 15, lineHeight: 25, marginTop: 4 },
   itemMeta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
-  itemPrice: { color: palette.text, fontSize: 15, fontWeight: '700' },
   itemPriceText: { color: palette.text, fontSize: 16, fontWeight: '500' },
   itemDietary: { fontSize: 14, letterSpacing: 2 },
-  itemImg: { width: 80, height: 80, borderRadius: 12 },
-  // Cover page (visual style)
-  coverShell: { flex: 1, backgroundColor: '#000' },
-  coverTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12 },
-  coverText: { position: 'absolute', left: 24, right: 24, bottom: 28 },
-  coverName: { color: '#fff', fontSize: 36, fontWeight: '800', lineHeight: 40, letterSpacing: -1, fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 20, textShadowOffset: { width: 0, height: 4 } },
-  coverTagline: { color: 'rgba(255,255,255,0.8)', fontSize: 16, marginTop: 8, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
-  coverWelcome: { color: 'rgba(255,255,255,0.7)', fontSize: 14, fontStyle: 'italic', marginTop: 8, maxWidth: 360, lineHeight: 20 },
-  coverCtaShadow: { borderRadius: 14, backgroundColor: '#8A05BE', shadowColor: '#8A05BE', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
-  coverCta: { paddingVertical: 18, paddingHorizontal: 32, borderRadius: 14, alignItems: 'center' },
-  coverCtaText: { color: '#fff', fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
-  promoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 24, paddingBottom: 8 },
-  tile: { borderRadius: 16, overflow: 'hidden', justifyContent: 'flex-end' },
-  tileIcon: { position: 'absolute', top: '32%', alignSelf: 'center', fontSize: 48 },
-  tileContent: { padding: 16, gap: 4 },
-  tileLabel: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1, color: 'rgba(255,255,255,0.7)' },
-  tileHeadline: { fontSize: 15, fontWeight: '700', color: '#fff', lineHeight: 18 },
-  tileSub: { fontSize: 12, color: 'rgba(255,255,255,0.6)' },
-  tilePrice: { fontSize: 16, fontWeight: '800', color: '#fff' },
-  // Full-screen photo menu (always dark, over the photo)
   photoShell: { flex: 1, backgroundColor: '#000' },
   photoTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 16 },
   photoTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 10 },
@@ -599,28 +527,26 @@ const makeStyles = (palette: typeof design.light, width: number) => StyleSheet.c
   glassBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
   glassBtnOn: { backgroundColor: '#fff', borderColor: '#fff' },
   glassBtnLg: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
-  photoPosition: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  photoPosition: { color: 'rgba(255,255,255,0.9)', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   glassPill: { minHeight: 34, justifyContent: 'center', paddingVertical: 7, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.42)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', maxWidth: width - 80 },
   glassPillActive: { backgroundColor: '#fff', borderColor: '#fff' },
-  glassPillText: { color: '#fff', fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  glassPillText: { color: '#fff', fontSize: 15, fontWeight: '600', flexShrink: 1 },
   glassPillTextActive: { color: '#111' },
   dietPillActive: { backgroundColor: '#34d399', borderColor: '#34d399' },
   dietPillTextActive: { color: '#062b1f' },
   photoPanel: { marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', gap: 6 },
   photoText: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 34, gap: 10 },
-  photoNote: { padding: 10, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.65)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', color: 'rgba(255,255,255,0.9)', fontSize: 13 },
-  photoBadge: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 16, fontSize: 12, fontWeight: '700', color: '#fff', backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' },
+  photoNote: { padding: 10, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.65)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', color: 'rgba(255,255,255,0.9)', fontSize: 15 },
+  photoBadge: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 16, fontSize: 15, fontWeight: '700', color: '#fff', backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' },
   photoBadgeFire: { backgroundColor: 'rgba(255,80,0,0.75)' },
   photoBadgeNew: { backgroundColor: 'rgba(138,5,190,0.75)' },
-  photoCategory: { color: 'rgba(255,255,255,0.72)', fontSize: 12, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase' },
+  photoCategory: { color: 'rgba(255,255,255,0.72)', fontSize: 15, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase' },
   photoName: { color: '#fff', fontSize: 30, fontWeight: '800', lineHeight: 35, letterSpacing: -0.3, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
   photoDesc: { color: 'rgba(255,255,255,0.88)', fontSize: 15.5, lineHeight: 24, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
-  photoDietPill: { paddingVertical: 4, paddingHorizontal: 9, borderRadius: 10, fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.85)', backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
+  photoDietPill: { paddingVertical: 4, paddingHorizontal: 9, borderRadius: 10, fontSize: 15, fontWeight: '600', color: 'rgba(255,255,255,0.85)', backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
   photoActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   photoPrice: { flex: 1, color: '#fff', fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'], textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 10, textShadowOffset: { width: 0, height: 2 } },
   emptyItemsTextDark: { color: '#aaa', fontSize: 16, textAlign: 'center' },
-  footer: { backgroundColor: palette.background, alignItems: 'center', paddingVertical: 8 },
-  footerLogo: { height: 22, width: 94 },
 });
 
 export default withScreenErrorBoundary(MenuGalleryScreen, 'MenuGalleryScreen');

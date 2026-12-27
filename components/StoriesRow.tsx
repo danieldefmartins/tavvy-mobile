@@ -38,6 +38,7 @@ interface PlaceWithStories {
 }
 
 interface StoriesRowProps {
+  title?: string;
   universeId?: string;
   currentUserId?: string;
   userLocation?: [number, number];
@@ -46,6 +47,7 @@ interface StoriesRowProps {
 }
 
 export const StoriesRow: React.FC<StoriesRowProps> = ({
+  title,
   currentUserId,
   universeId,
   userLocation,
@@ -106,6 +108,9 @@ export const StoriesRow: React.FC<StoriesRowProps> = ({
         .eq('is_active', true)
         .limit(50);
 
+      // "Stories near you" lists places that really have a story, and hides itself when there is none.
+      if (title) { if (!placeIdsWithStories.length) { commitPlaces([]); return; } placesQuery = placesQuery.in('id', placeIdsWithStories.slice(0, 100)); }
+
       // Universe pages must show stories for their linked places only.
       if (universeId) {
         const { data: links, error: linksError } = await supabase
@@ -140,7 +145,7 @@ export const StoriesRow: React.FC<StoriesRowProps> = ({
       if (!isCurrent()) return;
       if (!nearbyPlaces || nearbyPlaces.length === 0) {
         // An empty Universe stays empty; the discovery fallback is unscoped only.
-        if (universeId) { commitPlaces([]); return; }
+        if (universeId || title) { commitPlaces([]); return; }
         // Fallback: fetch any places if no nearby ones found
         const { data: fallbackPlaces } = await supabase
           .from('places')
@@ -280,29 +285,12 @@ export const StoriesRow: React.FC<StoriesRowProps> = ({
     loadNearbyPlaces();
   };
 
-  if (isLoading || loadedScope !== scopeKey) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="small" color="#3B82F6" />
-      </View>
-    );
-  }
-
-  // Always show the row, even if no places (will show Add Story button if available)
-  if (places.length === 0 && !onAddStoryPress) {
-    return (
-      <View style={styles.emptyContainer}>
-        <Ionicons name="sparkles-outline" size={28} color="#06B6D4" style={{ marginBottom: 8 }} />
-        <Text style={[styles.emptyTitle, { color: theme.text }]}>{copy('Stories are coming soon')}</Text>
-        <Text style={[styles.emptyText, { color: isDark ? '#BDB6CA' : '#56576B' }]}>
-          {copy('Great stories about your favorite places are about to go live. Stay tuned!')}
-        </Text>
-      </View>
-    );
-  }
+  // Nothing to show means nothing on the screen.
+  if ((isLoading || loadedScope !== scopeKey || places.length === 0) && !onAddStoryPress) return null;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, !!title && { marginTop: 38 }]}>
+      {!!title && <Text accessibilityRole="header" style={{ paddingHorizontal: 20, marginBottom: 14, fontSize: 23, fontWeight: '700', letterSpacing: -0.5, color: isDark ? '#F5F3F7' : '#202124' }}>{title}</Text>}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -312,9 +300,9 @@ export const StoriesRow: React.FC<StoriesRowProps> = ({
         {onAddStoryPress && (
           <TouchableOpacity style={styles.addStoryButton} onPress={onAddStoryPress}>
             <View style={styles.addStoryCircle}>
-              <Ionicons name="add" size={28} color="#3B82F6" />
+              <Ionicons name="add" size={28} color="#6C2496" />
             </View>
-            <Text style={[styles.addStoryLabel, { color: isDark ? '#93C5FD' : '#1D4ED8' }]}>Your Story</Text>
+            <Text style={[styles.addStoryLabel, { color: isDark ? '#D3A4EE' : '#6C2496' }]}>{copy('Add yours')}</Text>
           </TouchableOpacity>
         )}
 
@@ -388,7 +376,7 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     backgroundColor: '#EFF6FF',
     borderWidth: 2,
-    borderColor: '#3B82F6',
+    borderColor: '#6C2496',
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
@@ -396,7 +384,7 @@ const styles = StyleSheet.create({
   addStoryLabel: {
     marginTop: 4,
     fontSize: 11,
-    color: '#3B82F6',
+    color: '#6C2496',
     fontWeight: '500',
   },
 });

@@ -82,7 +82,6 @@ import ProsDashboardScreen from './screens/ProsDashboardScreen';
 import ProsRegistrationScreen from './screens/ProsRegistrationScreen';
 import ProsMessagesScreen from './screens/ProsMessagesScreen';
 import ProsRequestQuoteScreen from './screens/ProsRequestQuoteScreen';
-import ProsLeadsScreen from './screens/ProsLeadsScreen';
 import ProsRequestScreen from './screens/ProsRequestScreen';
 import ProsProjectStatusScreen from './screens/ProsProjectStatusScreen';
 import ProsManageProfileScreen from './screens/ProsManageProfileScreen';
@@ -103,8 +102,6 @@ import RealtorDetailScreen from './screens/RealtorDetailScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import HelpSupportScreen from './screens/HelpSupportScreen';
 import CommunityGuidelinesScreen from './screens/CommunityGuidelinesScreen';
-import ProsLeadDetailScreen from './screens/ProsLeadDetailScreen';
-import ProsBidScreen from './screens/ProsBidScreen';
 
 // ========== ON THE GO SCREEN ==========
 import OnTheGoScreen from './screens/OnTheGoScreen';
@@ -218,6 +215,7 @@ function HomeStack() {
       <HomeStackNav.Screen name="QuickFindResults" component={QuickFindResultsScreen} />
       <HomeStackNav.Screen name="HappeningNow" component={HappeningNowScreen} />
       <HomeStackNav.Screen name="EventDetail" component={EventDetailScreen} />
+      <HomeStackNav.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
       <HomeStackNav.Screen name="SignalSearch" component={SignalSearchScreen} />
     </HomeStackNav.Navigator>
   );
@@ -255,6 +253,9 @@ function AppsStack({ route }: any) {
         component={StoryUploadScreen}
         options={{ presentation: 'modal' }}
       />
+      <MenuStackNav.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
+      <MenuStackNav.Screen name="TimeClock" component={TimeClockScreen} />
+      <MenuStackNav.Screen name="MyTimesheet" component={MyTimesheetScreen} />
       <MenuStackNav.Screen name="SavedMain" component={SavedScreen} />
 
       {/* Auth */}
@@ -302,7 +303,6 @@ function AppsStack({ route }: any) {
       
       {/* Pro Dashboard accessible from Menu */}
       <MenuStackNav.Screen name="ProsDashboard" component={ProsDashboardScreen} />
-      <MenuStackNav.Screen name="ProsLeads" component={ProsLeadsScreen} />
       <MenuStackNav.Screen name="ProsMessages" component={ProsMessagesScreen} />
       
       {/* Settings and Help - referenced by other screens */}
@@ -365,8 +365,6 @@ function AppsStack({ route }: any) {
       {/* Missing screens - added for navigation fixes */}
       <MenuStackNav.Screen name="ProsManageProfile" component={ProsManageProfileScreen} />
       <MenuStackNav.Screen name="ProsPaywall" component={ProsPaywallScreen} />
-      <MenuStackNav.Screen name="ProsLeadDetail" component={ProsLeadDetailScreen} />
-      <MenuStackNav.Screen name="ProsBid" component={ProsBidScreen} />
       <MenuStackNav.Screen 
         name="ProsRequestQuote" 
         component={ProsRequestQuoteScreen}
@@ -390,6 +388,8 @@ function UniverseStack() {
       <UniverseStackNav.Screen name="UniverseLanding" component={UniverseLandingScreen} />
       <UniverseStackNav.Screen name="PlaceDetails" component={PlaceDetailsScreen} />
       <UniverseStackNav.Screen name="MenuGallery" component={MenuGalleryScreen} />
+      <UniverseStackNav.Screen name="StoryUpload" component={StoryUploadScreen} options={{ presentation: 'modal' }} />
+      <UniverseStackNav.Screen name="Login" component={LoginScreen} />
     </UniverseStackNav.Navigator>
   );
 }
@@ -413,9 +413,6 @@ function ProsStack() {
         component={ProsRequestQuoteScreen}
         options={{ presentation: 'modal' }}
       />
-      <ProsStackNav.Screen name="ProsLeads" component={ProsLeadsScreen} />
-      <ProsStackNav.Screen name="ProsLeadDetail" component={ProsLeadDetailScreen} />
-      <ProsStackNav.Screen name="ProsBid" component={ProsBidScreen} />
       <ProsStackNav.Screen name="ProsRequest" component={ProsRequestScreen} />
       <ProsStackNav.Screen name="ProsProjectStatus" component={ProsProjectStatusScreen} />
       {/* Auth screens accessible from Pros flow */}

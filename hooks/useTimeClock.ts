@@ -43,6 +43,8 @@ async function callEdge(fn: string, body: Record<string, unknown>): Promise<any>
   });
   // Read JSON regardless of status so we can surface {success,error}
   const json = await res.json().catch(() => ({}));
+  // A server that is down is the same as no connection: keep the punch and try again later.
+  if (res.status >= 500 || res.status === 408 || res.status === 429) throw new Error('unreachable');
   return json;
 }
 
@@ -54,6 +56,7 @@ export function useTimeClock() {
   const [jobs, setJobs] = useState<TCJob[]>([]);
   const [pendingSync, setPendingSync] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
 
   const getLocation = useCallback(async (): Promise<{ lat: number; lng: number } | null> => {
     const { status } = await Location.requestForegroundPermissionsAsync();
@@ -62,26 +65,29 @@ export function useTimeClock() {
     return { lat: pos.coords.latitude, lng: pos.coords.longitude };
   }, []);
 
-  const flushQueue = useCallback(async () => {
+  /** Sends the punches that are waiting, in order. Returns the ones still waiting, and says so if one was refused. */
+  const flushQueue = useCallback(async (): Promise<PendingPunch[]> => {
     const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    if (!raw) { setPendingSync(false); return; }
+    if (!raw) { setPendingSync(false); return []; }
     let queue: PendingPunch[] = [];
     try { queue = JSON.parse(raw); } catch { queue = []; }
     const remaining: PendingPunch[] = [];
     for (const p of queue) {
+      if (remaining.length) { remaining.push(p); continue; } // keep the order: never send an out before its in
       try {
         const fn = p.type === 'in' ? 'pros-timeclock-clock-in' : 'pros-timeclock-clock-out';
         const body: Record<string, unknown> = { employer_id: p.employer_id, lat: p.lat, lng: p.lng };
         if (p.type === 'in') { body.job_id = p.job_id; body.clock_in_at = p.at; }
         else { body.clock_out_at = p.at; }
         const json = await callEdge(fn, body);
-        if (!json?.success) remaining.push(p); // keep if server rejected transiently
+        if (!json?.success) setRefused(p.at); // asking again would get the same answer, so tell the person instead
       } catch {
         remaining.push(p); // still offline
       }
     }
     await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
     setPendingSync(remaining.length > 0);
+    return remaining;
   }, []);
 
   const load = useCallback(async () => {
@@ -103,12 +109,13 @@ export function useTimeClock() {
       if (!emp) return;
 
       // Best-effort flush before we read status, so UI reflects synced state.
-      await flushQueue();
+      const waiting = await flushQueue();
 
       const [{ data: open }, { data: jobRows }] = await Promise.all([
         supabase
           .from('pro_time_entries')
           .select('id, clock_in_at, in_geofence, job_id, job:pro_jobs(name)')
+          .eq('employee_id', emp.id)
           .eq('status', 'open')
           .order('clock_in_at', { ascending: false })
           .limit(1),
@@ -119,7 +126,8 @@ export function useTimeClock() {
           .eq('status', 'active')
           .order('name'),
       ]);
-      setOpenEntry((open?.[0] as any) ?? null);
+      const last = waiting[waiting.length - 1]; // a punch still on this phone is newer than what the server knows
+      setOpenEntry(last ? last.type === 'in' ? { id: 'pending', clock_in_at: last.at, in_geofence: null, job_id: last.job_id ?? null } : null : (open?.[0] as any) ?? null);
       setJobs((jobRows as TCJob[]) ?? []);
     } catch (e) {
       setError((e as Error).message);
@@ -138,6 +146,7 @@ export function useTimeClock() {
       const at = new Date().toISOString();
       const body = { employer_id: employee.employer_id, job_id: jobId, lat: loc?.lat ?? null, lng: loc?.lng ?? null };
       try {
+        if ((await flushQueue()).length) throw new Error('waiting');
         const json = await callEdge('pros-timeclock-clock-in', body);
         if (!json?.success) return { ok: false, error: json?.error || 'clock_in_failed' };
         await load();
@@ -155,7 +164,7 @@ export function useTimeClock() {
     } finally {
       setSubmitting(false);
     }
-  }, [employee, getLocation, load]);
+  }, [employee, getLocation, load, flushQueue]);
 
   const clockOut = useCallback(async (): Promise<ClockResult> => {
     if (!employee) return { ok: false, error: 'no_employee' };
@@ -165,6 +174,7 @@ export function useTimeClock() {
       const at = new Date().toISOString();
       const body = { employer_id: employee.employer_id, lat: loc?.lat ?? null, lng: loc?.lng ?? null };
       try {
+        if ((await flushQueue()).length) throw new Error('waiting');
         const json = await callEdge('pros-timeclock-clock-out', body);
         if (!json?.success) return { ok: false, error: json?.error || 'clock_out_failed' };
         await load();
@@ -181,7 +191,7 @@ export function useTimeClock() {
     } finally {
       setSubmitting(false);
     }
-  }, [employee, getLocation, load]);
+  }, [employee, getLocation, load, flushQueue]);
 
-  return { loading, submitting, employee, openEntry, jobs, pendingSync, error, clockIn, clockOut, reload: load };
+  return { loading, submitting, employee, openEntry, jobs, pendingSync, refused, error, clockIn, clockOut, reload: load };
 }

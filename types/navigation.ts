@@ -73,10 +73,6 @@ export type RootStackParamList = {
     proName?: string;
     categoryId?: number;
   };
-  ProsLeads: undefined;
-  ProsLeadDetail: {
-    leadId: number;
-  };
   ProsEditProfile: undefined;
   ProsPhotos: undefined;
   ProsAvailability: undefined;

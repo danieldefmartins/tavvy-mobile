@@ -1,26 +1,38 @@
+/** One event: when, where, how much, and what people say about it. */
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, Linking, Alert, ActivityIndicator } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
-import { TavvyEvent } from '../lib/eventsService';
-import { fetchEventSignals, getEventReviewCount, SignalAggregate } from '../lib/eventReviews';
+import { Image, Linking, Text, View } from 'react-native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import { Chip, Chips, Heading, Hint, Main, Note, Quiet, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
+import { useReviewWord } from '../hooks/useCatalogCopy';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 import { eventPrice } from '../lib/eventDiscovery';
-import { useThemeContext } from '../contexts/ThemeContext';
-import design from '../config/design.json';
+import { fetchEventSignals, getEventReviewCount, SignalAggregate } from '../lib/eventReviews';
+import { TavvyEvent } from '../lib/eventsService';
+
+const GROUPS = [['best_for', 'Good'], ['vibe', 'Feels like'], ['heads_up', 'Know before you go']] as const;
 export default function EventDetailScreen() {
- const navigation=useNavigation<any>(),route=useRoute<any>(),{isDark}=useThemeContext();
- const event=route.params?.event as TavvyEvent|undefined,palette=isDark?design.dark:design.light;
- const [signals,setSignals]=useState<{best_for:SignalAggregate[];vibe:SignalAggregate[];heads_up:SignalAggregate[]}>({best_for:[],vibe:[],heads_up:[]});
- const [count,setCount]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0);
- useFocusEffect(useCallback(()=>{let active=true;if(!event)return;setLoading(true);setError(false);Promise.all([fetchEventSignals(event.id),getEventReviewCount(event.id)]).then(([rows,n])=>{if(active){setSignals(rows);setCount(n);}}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[event?.id,retry]));
- const open=async(url:string)=>{if(!/^https?:\/\//i.test(url))return;try{await Linking.openURL(url);}catch{Alert.alert('Link unavailable','This link could not be opened.');}};
- return <SafeAreaView style={[styles.container,{backgroundColor:palette.background}]}><ScrollView contentContainerStyle={styles.content}><TouchableOpacity onPress={()=>navigation.goBack()}><Text style={[styles.link,{color:palette.link}]}>← Happening Now</Text></TouchableOpacity>{!event?<Text style={{color:palette.text}}>Event unavailable.</Text>:<>
- {event.image_url&&<Image source={{uri:event.image_url}} style={styles.cover}/>}<Text style={[styles.eyebrow,{color:palette.link}]}>{event.source==='tavvy'?'COMMUNITY EVENT':event.source.toUpperCase()}</Text><Text style={[styles.title,{color:palette.text}]}>{event.title}</Text><Text style={[styles.body,{color:palette.textSecondary}]}>{Number.isFinite(Date.parse(event.start_time))?new Date(event.start_time).toLocaleString():'Date not listed'}</Text><Text style={[styles.body,{color:palette.textSecondary}]}>{[event.venue_name,event.address,event.city,event.state].filter(Boolean).join(' · ')}</Text><Text style={[styles.body,{color:palette.text}]}>{eventPrice(event)}</Text>
- {event.lat!=null&&event.lng!=null&&<TouchableOpacity onPress={()=>open(`https://www.google.com/maps/search/?api=1&query=${event.lat},${event.lng}`)}><Text style={[styles.link,{color:palette.link}]}>Directions ↗</Text></TouchableOpacity>}
- {event.description&&<Text style={[styles.body,{color:palette.textSecondary}]}>{event.description}</Text>}
- {event.url&&/^https?:\/\//i.test(event.url)&&<TouchableOpacity onPress={()=>open(event.url!)} style={[styles.button,{borderColor:palette.border,backgroundColor:palette.surface}]}><Text style={{color:palette.link}}>Event information & tickets ↗</Text></TouchableOpacity>}
- <View style={[styles.section,{borderColor:palette.border}]}><Text style={[styles.heading,{color:palette.text}]}>What people noticed</Text>{loading?<ActivityIndicator color={palette.link}/>:error?<TouchableOpacity onPress={()=>setRetry(n=>n+1)}><Text style={[styles.body,{color:palette.textSecondary}]}>Event taps could not be loaded. Tap to retry.</Text></TouchableOpacity>:<><Text style={[styles.body,{color:palette.textSecondary}]}>{count?`${count} ${count===1?'review':'reviews'}`:'No taps yet. Share what stood out to you.'}</Text>{Object.entries(signals).map(([key,rows])=>rows.length>0&&<View key={key}><Text style={[styles.subheading,{color:palette.text}]}>{key==='best_for'?'The Good':key==='vibe'?'The Vibe':'Heads Up'}</Text>{rows.map(signal=><View key={signal.signal_id} style={[styles.signal,{backgroundColor:palette.surface}]}><Text style={{color:palette.text,flex:1}}>{signal.icon} {signal.label}</Text><Text style={{color:palette.textSecondary}}>{signal.tap_total} taps</Text></View>)}</View>)}</>}
- <TouchableOpacity accessibilityRole="button" onPress={()=>navigation.navigate('AddReview',{eventId:event.id,eventName:event.title,isEvent:true})} style={[styles.button,{backgroundColor:design.primary,borderColor:design.primary}]}><Text style={{color:'#FFFFFF',fontWeight:'600'}}>Add or update your taps</Text></TouchableOpacity></View>
- </>}</ScrollView></SafeAreaView>;
+  const navigation = useNavigation<any>(), route = useRoute<any>(), copy = useReleaseCopy(), said = useReviewWord(), c = useStepColors(), locale = useTranslation().i18n.language || 'en', event = route.params?.event as TavvyEvent | undefined;
+  const [signals, setSignals] = useState<Record<string, SignalAggregate[]>>({}), [count, setCount] = useState(0), [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'), [retry, setRetry] = useState(0), [failed, setFailed] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let active = true; if (!event) return; setState('loading');
+    Promise.all([fetchEventSignals(event.id), getEventReviewCount(event.id)]).then(([rows, total]) => { if (active) { setSignals(rows as any); setCount(total); setState('ready'); } }).catch(() => { if (active) setState('error'); });
+    return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event?.id, retry]));
+  if (!event) return <StepScreen step={0} of={0} onBack={() => navigation.goBack()}><Title>{copy('This event is no longer listed')}</Title><Main text={copy('Happening Now')} onPress={() => navigation.navigate('HappeningNow')} /></StepScreen>;
+  const open = (url: string) => { setFailed(false); void Linking.openURL(url).catch(() => setFailed(true)); }, start = new Date(event.start_time), price = eventPrice(event), more = event.url && /^https?:\/\//i.test(event.url) ? event.url : '';
+  const line = (text: string, strong = false) => !!text && <Text style={{ color: strong ? c.link : c.text, fontSize: 17, lineHeight: 25, fontWeight: strong ? '700' : '400' }}>{text}</Text>;
+  return <StepScreen step={0} of={0} onBack={() => navigation.goBack()}>
+    {!!event.image_url && <Image source={{ uri: event.image_url }} style={{ width: '100%', height: 220, borderRadius: 22, marginBottom: 20 }} />}
+    <View style={{ marginBottom: -6 }}><Title>{event.title}</Title></View>
+    {line(Number.isFinite(start.getTime()) ? start.toLocaleString(locale, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : copy('Date not listed'), true)}
+    {line([...new Set([event.venue_name, event.address, event.city, event.state].filter(Boolean))].join(', '))}{price !== 'Price not listed' && line(copy(price || ''))}
+    <View style={{ marginTop: 16 }}><Chips>{!!more && <Chip on text={copy('Tickets and details')} onPress={() => open(more)} />}{event.lat != null && event.lng != null && <Chip on={!more} text={copy('Directions')} onPress={() => open(`https://www.google.com/maps/search/?api=1&query=${event.lat},${event.lng}`)} />}</Chips></View>{failed && <Note>{copy('That link did not open. Please try again.')}</Note>}
+    {!!event.description && <Text style={{ color: c.text, fontSize: 17, lineHeight: 26, marginTop: 20 }}>{event.description}</Text>}
+    <Heading>{copy('What people say')}</Heading>
+    {state === 'loading' && <Hint>{copy('Loading…')}</Hint>}{state === 'error' && <><Note>{copy('We could not load this. Check your internet and try again.')}</Note><Quiet text={copy('Try again')} onPress={() => setRetry(value => value + 1)} /></>}
+    {state === 'ready' && (count ? <View style={{ backgroundColor: c.panel, borderRadius: 18, padding: 16, gap: 10 }}>{GROUPS.map(([kind, title]) => !!signals[kind]?.length && <View key={kind}><Text style={{ color: c.link, fontSize: 14, fontWeight: '700' }}>{said(title)}</Text><Text style={{ color: c.text, fontSize: 17, lineHeight: 25, marginTop: 2 }}>{[...new Set(signals[kind].slice(0, 5).map(signal => said(signal.label || '')))].join(', ')}</Text></View>)}</View> : <Text style={{ color: c.muted, fontSize: 17, lineHeight: 24 }}>{copy('No reviews yet. Were you there?')}</Text>)}
+    <Main text={copy('Tell people how it was')} onPress={() => navigation.navigate('AddReview', { eventId: event.id, eventName: event.title, isEvent: true })} />
+  </StepScreen>;
 }
-const styles=StyleSheet.create({container:{flex:1},content:{padding:20,paddingBottom:100},link:{fontSize:15,paddingVertical:14},cover:{width:'100%',height:250,borderRadius:20,marginTop:12},eyebrow:{fontSize:11,fontWeight:'700',letterSpacing:1.4,marginTop:24},title:{fontSize:30,fontWeight:'700',letterSpacing:-.6,marginTop:12},body:{fontSize:15,lineHeight:24,marginVertical:8},heading:{fontSize:23,fontWeight:'600'},subheading:{fontSize:17,fontWeight:'600',marginTop:18,marginBottom:10},button:{padding:16,borderWidth:1,borderRadius:14,marginTop:14},section:{marginTop:28,paddingTop:24,borderTopWidth:1},signal:{padding:14,borderRadius:12,marginBottom:8,flexDirection:'row',gap:10}});

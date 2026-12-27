@@ -1,7 +1,7 @@
 /** Bottom tab bar style. Shared so a screen can hide the bar (e.g. photo menu) and restore exactly this. */
 export function tabBarStyle(isDark: boolean) {
   return {
-    backgroundColor: isDark ? '#0F0F0F' : '#FAFAFA',
+    backgroundColor: isDark ? '#111018' : '#F7F7FA',
     borderTopColor: 'transparent',
     borderTopWidth: 0,
     height: 85,

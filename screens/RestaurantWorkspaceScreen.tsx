@@ -1,27 +1,116 @@
-import { useOwnerRequestScope } from '../hooks/useOwnerRequestScope';
-import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, Linking, Switch, ActivityIndicator } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+/** A restaurant owner's page: what is ready, what is missing, one thing to edit at a time. */
+import React, { useEffect, useRef, useState } from 'react';
+import { Linking, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { Chip, Chips, Field, Heading, Hint, Main, Note, Quiet, Row, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
 import { useAuth } from '../contexts/AuthContext';
-import { useThemeContext } from '../contexts/ThemeContext';
+import { useOwnerRequestScope } from '../hooks/useOwnerRequestScope';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { getRestaurantWorkspace, isPlaceId, linkRestaurantCard, OwnerWorkspace, RESTAURANT_LINKS, saveRestaurantDetails, WEEK_DAYS } from '../lib/restaurantOwner';
 import { supabase } from '../lib/supabaseClient';
-import { claimStatusLabel, getRestaurantWorkspace, isPlaceId, linkRestaurantCard, OwnerWorkspace, RESTAURANT_LINKS, saveRestaurantDetails, WEEK_DAYS } from '../lib/restaurantOwner';
 
-function OwnerToolSection({title,children}:{title:string;children:React.ReactNode}){const [open,setOpen]=useState(false);const {theme}=useThemeContext();return <View style={{padding:18,borderRadius:16,borderWidth:1,borderColor:theme.border,marginVertical:8}}><TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={{minHeight:48,flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:theme.text,fontSize:19,fontWeight:'700'}}>{title}</Text><Text style={{color:theme.text,fontSize:22}}>{open?'−':'+'}</Text></TouchableOpacity>{open&&<View style={{paddingTop:12}}>{children}</View>}</View>;}
-export default function RestaurantWorkspaceScreen({navigation,route}:any){
- const {user}=useAuth(),{theme}=useThemeContext();const placeId=route?.params?.placeId;
- const [workspaceData,setW]=useState<OwnerWorkspace|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
- const ownerKey=`${user?.id||''}:${placeId||''}`,scope=useOwnerRequestScope(ownerKey),loadSequence=useRef(0);
- const [loadedFor,setLoadedFor]=useState('');const w=loadedFor===ownerKey?workspaceData:null;
- const [phone,setPhone]=useState(''),[website,setWebsite]=useState(''),[description,setDescription]=useState(''),[hours,setHours]=useState<Record<string,string>>({}),[links,setLinks]=useState<Record<string,string>>({}),[editHours,setEditHours]=useState(false);
- const text={color:theme.text},muted={color:theme.textSecondary,lineHeight:23 as const},panel={padding:20,borderRadius:16,borderWidth:1,borderColor:theme.border,marginVertical:12};
- const input={padding:13,borderWidth:1,borderColor:theme.border,borderRadius:9,fontSize:16,color:theme.text,backgroundColor:theme.surface,marginTop:7,marginBottom:18};
- const button=(title:string,onPress:()=>void,disabled=false)=><TouchableOpacity accessibilityRole="button" disabled={disabled} onPress={onPress} style={{padding:15,marginVertical:7,backgroundColor:'#215e50',borderRadius:10,opacity:disabled ? 0.5 : 1}}><Text style={{color:'#fff',fontSize:15,fontWeight:'700'}}>{title}</Text></TouchableOpacity>;
- const load=async()=>{if(!user||!isPlaceId(placeId))return;const valid=scope.capture(),request=++loadSequence.current,current=()=>valid()&&request===loadSequence.current;setLoading(true);setError('');try{const x=await getRestaurantWorkspace(supabase,placeId);if(!current())return;setW(x);setLoadedFor(ownerKey);setPhone(x.place.phone||'');setWebsite(x.place.website||'');setDescription(x.place.description||'');setHours(Object.fromEntries(WEEK_DAYS.map(day=>[day,typeof(x.place.hours as any)?.[day]==='string'?(x.place.hours as any)[day]:''])));setLinks(Object.fromEntries(RESTAURANT_LINKS.map(l=>[l.key,x.links?.[l.key]||''])));}catch(error){if(current())setError((error as Error).message);}finally{if(current())setLoading(false);}};
- useEffect(()=>{setBusy(false);setMessage('');setError('');setEditHours(false);if(user&&isPlaceId(placeId))void load();else setLoading(false);},[user?.id,placeId]);
- const save=async()=>{if(!w?.canManage||busy)return;const valid=scope.capture();setBusy(true);setError('');setMessage('');try{await saveRestaurantDetails(supabase,placeId,{phone,website,description,links,...(editHours?{hours}:{})});if(!valid())return;await load();if(valid()){setEditHours(false);setMessage('Restaurant details saved.');}}catch(error){if(valid())setError((error as Error).message);}finally{if(valid())setBusy(false);}};
- const linkCard=async(id:string)=>{if(!w?.canManage||busy)return;const valid=scope.capture();setBusy(true);setError('');setMessage('');try{await linkRestaurantCard(supabase,placeId,id);if(!valid())return;await load();if(valid())setMessage('Your eCard is linked.');}catch(error){if(valid())setError((error as Error).message);}finally{if(valid())setBusy(false);}};
- const web=async(path:string)=>{try{await Linking.openURL('https://tavvy.com'+path);}catch{setError('Could not open Tavvy in your browser.');}};
- const card=w?.cards?.find(c=>c.place_id===placeId);
- return <SafeAreaView style={{flex:1,backgroundColor:theme.background}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,paddingBottom:70}}>{button('← Back',()=>navigation.goBack())}<Text accessibilityRole="header" style={{...text,fontSize:28,fontWeight:'800',marginVertical:20}}>{w?.place.name||'Your restaurant'}</Text>{error?<Text accessibilityRole="alert" style={{...text,padding:12,borderLeftWidth:4,borderColor:'#b42318'}}>{error}</Text>:null}{message?<Text accessibilityLiveRegion="polite" style={muted}>{message}</Text>:null}{loading?<ActivityIndicator color={theme.text}/>:!user?<>{button('Sign in to continue',()=>navigation.navigate('Login',{returnTo:'RestaurantWorkspace',returnParams:{placeId}}))}</>:!w?<>{button('Try again',load)}</>:<><View style={panel}><Text style={{...text,fontSize:20,fontWeight:'700'}}>{claimStatusLabel(w.claim)}</Text><Text style={{...muted,marginVertical:12}}>{w.canManage?'Your restaurant workspace is ready. Changes publish to your real place.':w.claim?'Your request is saved. Editing becomes available after ownership is independently verified. Return here to check the decision.':'Request ownership to manage this restaurant.'}</Text>{w.claim?.review_notes?<Text style={muted}>{w.claim.review_notes}</Text>:null}{button(w.claim?'Refresh status':'Request ownership',()=>w.claim?load():navigation.navigate('ClaimBusiness',{placeId}))}</View><View style={panel}><Text style={{...text,fontSize:21,fontWeight:'700'}}>Your setup checklist</Text>{[{title:'Verify ownership',done:w.canManage},{title:'Restaurant details',done:!!w.place.phone&&!!w.place.hours&&Object.values(w.place.hours as object).some(Boolean)},{title:'Tavvy Menu',done:!!w.menu?.is_active},{title:'Restaurant eCard',done:!!card?.is_published},{title:'Photos & stories',done:(w.storyCount||0)>0}].map((s,i)=><Text key={s.title} style={{...text,marginVertical:10}}>{s.done?'✓':`${i+1}.`} {s.title}</Text>)}{!w.canManage?<Text style={muted}>Setup tools become available after ownership verification.</Text>:null}</View>{w.canManage&&<><OwnerToolSection title="Name, address & map"><Text style={muted}>Update your restaurant’s name, address and map location in your owner portal.</Text>{button('Edit place information',()=>web(`/app/business/${placeId}#profile`))}</OwnerToolSection><OwnerToolSection title="Restaurant details"><Text style={text}>Public phone</Text><TextInput accessibilityLabel="Public phone" style={input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={32}/><Text style={text}>Website</Text><TextInput accessibilityLabel="Website" style={input} value={website} onChangeText={setWebsite} autoCapitalize="none" keyboardType="url" maxLength={2048}/><Text style={text}>About your restaurant</Text><TextInput accessibilityLabel="About your restaurant" style={input} multiline value={description} onChangeText={setDescription} maxLength={2000}/><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Switch accessibilityLabel="Update weekly hours" value={editHours} onValueChange={setEditHours}/><Text style={text}>Update weekly hours</Text></View>{editHours&&<><Text style={{...muted,marginVertical:14}}>Local time: 09:00-17:00, Closed, or Open 24 hours. Separate split hours with a comma. Blank means not provided.</Text>{WEEK_DAYS.map(d=><View key={d}><Text style={text}>{d}</Text><TextInput accessibilityLabel={`${d} hours`} style={input} maxLength={120} value={hours[d]||''} onChangeText={v=>setHours({...hours,[d]:v})}/></View>)}</>}<Text style={{...text,fontSize:20,fontWeight:'700',marginVertical:18}}>Social & delivery links</Text><Text style={muted}>Use your exact profiles and restaurant listings. Leave services you do not use blank.</Text>{RESTAURANT_LINKS.map(l=><View key={l.key}><Text style={{...text,marginTop:12}}>{l.label}</Text><TextInput accessibilityLabel={`${l.label} URL`} style={input} autoCapitalize="none" keyboardType="url" maxLength={2048} value={links[l.key]||''} onChangeText={v=>setLinks({...links,[l.key]:v})}/></View>)}{button(busy?'Saving…':'Save restaurant details',save,busy)}</OwnerToolSection><OwnerToolSection title="Tavvy Menu"><Text style={muted}>Use Tavvy’s full menu editor in your browser. Sign in with the same owner account if asked.</Text>{button('Manage menu on web',()=>web(`/place/${placeId}/menu-editor`))}</OwnerToolSection><OwnerToolSection title="Connect your eCard"><Text style={muted}>Create your restaurant’s card, then return here to connect it.</Text>{button('Create an eCard',()=>navigation.navigate('Menu',{screen:'ECardNew'}))}{w.cards?.filter(c=>!c.place_id||c.place_id===placeId).map(c=><View key={c.id}>{button(`${c.place_id===placeId?'Connected:':'Connect'} ${c.full_name}`,()=>linkCard(c.id),busy||c.place_id===placeId)}</View>)}</OwnerToolSection><OwnerToolSection title="Photos & stories">{button('Manage photos & stories',()=>web(`/app/business/${placeId}/media`))}{button('Add a restaurant story',()=>navigation.navigate('StoryUpload',{placeId,placeName:w.place.name,storyKind:'owner_highlight'}))}</OwnerToolSection><OwnerToolSection title="Table ordering">{button('Ordering settings on web',()=>web(`/place/${placeId}/ordering-settings`))}{button('Kitchen orders on web',()=>web(`/place/${placeId}/dashboard`))}</OwnerToolSection><OwnerToolSection title="Recorded menu activity"><Text style={{...text,marginVertical:12}}>Menu opens: {w.menu?.view_count??'—'} · Shares: {w.menu?.share_count??'—'}</Text><Text style={muted}>Existing recorded totals, not unique visitors, completed orders or revenue.</Text></OwnerToolSection></>}{button('View public place',()=>navigation.navigate('PlaceDetails',{placeId}))}</>}</ScrollView></SafeAreaView>;
+type Section = '' | 'about' | 'hours' | 'links' | 'card';
+const ALWAYS = ['Closed', 'Open 24 hours'], TIMES = /^(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d(?:,(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d)*$/;
+/** "example.com" is enough: we add the https:// ourselves. */
+const full = (link: string) => { const text = link.trim(); return !text || /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`; };
+const onSite = (link: string, domain?: string) => { if (!link) return true; try { const url = new URL(link); return url.protocol === 'https:' && !url.username && !url.password && (!domain || url.hostname === domain || url.hostname.endsWith('.' + domain)); } catch { return false; } };
+
+export default function RestaurantWorkspaceScreen({ navigation, route }: any) {
+  const { user } = useAuth(), copy = useReleaseCopy(), c = useStepColors(), locale = useTranslation().i18n.language || 'en', placeId = route?.params?.placeId;
+  const [workspaceData, setW] = useState<OwnerWorkspace | null>(null), [loadedFor, setLoadedFor] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [section, setSection] = useState<Section>('');
+  const ownerKey = `${user?.id || ''}:${placeId || ''}`, scope = useOwnerRequestScope(ownerKey), loadSequence = useRef(0), w = loadedFor === ownerKey ? workspaceData : null;
+  const [phone, setPhone] = useState(''), [website, setWebsite] = useState(''), [description, setDescription] = useState(''), [hours, setHours] = useState<Record<string, string>>({}), [links, setLinks] = useState<Record<string, string>>({});
+  const fill = (x: OwnerWorkspace) => {
+    const saved = x.place.hours as Record<string, unknown> | null | undefined;
+    setPhone(x.place.phone || ''); setWebsite(x.place.website || ''); setDescription(x.place.description || '');
+    setHours(Object.fromEntries(WEEK_DAYS.map(day => [day, typeof saved?.[day] === 'string' ? saved[day] as string : '']))); setLinks(Object.fromEntries(RESTAURANT_LINKS.map(link => [link.key, x.links?.[link.key] || ''])));
+  };
+  const load = async (quiet = false) => {
+    if (!user || !isPlaceId(placeId)) return; const valid = scope.capture(), request = ++loadSequence.current, current = () => valid() && request === loadSequence.current;
+    if (!quiet) setLoading(true); setError('');
+    try { const x = await getRestaurantWorkspace(supabase, placeId); if (!current()) return; setW(x); setLoadedFor(ownerKey); fill(x); }
+    catch (failure) { if (current()) setError((failure as Error).message); } finally { if (current()) setLoading(false); }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setBusy(false); setMessage(''); setError(''); setSection(''); if (user && isPlaceId(placeId)) void load(); else setLoading(false); }, [user?.id, placeId]);
+  // Coming back from a new story, a new card or the browser: show what changed, but never over something being typed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => navigation.addListener('focus', () => { if (w?.canManage && !busy && (!section || section === 'card')) void load(true); }), [navigation, w, busy, section]);
+  // Every page starts from what is saved, so something typed and left on another page is never sent by accident.
+  const open = (next: Section) => { if (w) fill(w); setError(''); setMessage(''); setSection(next); };
+  const run = async (action: () => Promise<void>, done: string) => {
+    if (!w?.canManage || busy) return; const valid = scope.capture(); setBusy(true); setError(''); setMessage('');
+    try { await action(); if (!valid()) return; await load(true); if (valid()) { setSection(''); setMessage(done); } }
+    catch (failure) { if (valid()) setError((failure as Error).message); } finally { if (valid()) setBusy(false); }
+  };
+  const save = (extra: { hours?: Record<string, string>; links?: Record<string, string> } = {}) => run(() => saveRestaurantDetails(supabase, placeId, { phone, website: full(website), description, ...extra }), 'Saved');
+  const saveAbout = () => {
+    const digits = phone.replace(/\D/g, '').length;
+    if (phone.trim() && (!/^\+?[0-9 ().-]+$/.test(phone.trim()) || digits < 7 || digits > 15)) { setError('That phone number does not look right. Check it and try again.'); return; }
+    if (!onSite(full(website))) { setError('Your website needs to start with https://'); return; }
+    void save();
+  };
+  // The three basics always travel with a save, so say clearly when an old website address is what blocks it.
+  const websiteBlocks = () => { if (onSite(full(website))) return false; setError('First fix your website under "Phone, website and description". It needs to start with https://'); return true; };
+  const saveHours = () => {
+    const tidy = Object.fromEntries(WEEK_DAYS.map(day => { const text = (hours[day] || '').trim(); return [day, ALWAYS.includes(text) ? text : text.replace(/\s/g, '').replace(/[–—]/g, '-').replace(/(^|[-,])(\d):/g, (_, before, digit) => `${before}0${digit}:`)]; }));
+    const wrong = WEEK_DAYS.find(day => tidy[day] && !ALWAYS.includes(tidy[day]) && !TIMES.test(tidy[day]));
+    if (wrong) { setError(`${copy(wrong)}: ${copy('Write the hours like 09:00-17:00.')}`); return; }
+    if (!websiteBlocks()) void save({ hours: tidy });
+  };
+  const saveLinks = () => {
+    const tidy = Object.fromEntries(RESTAURANT_LINKS.map(link => [link.key, full(links[link.key] || '')])), wrong = RESTAURANT_LINKS.find(link => !onSite(tidy[link.key], link.domain) || /\s/.test(tidy[link.key]));
+    if (wrong) { setError(`${wrong.label}: ${copy('That link does not look right. Check it and try again.')}`); return; }
+    if (!websiteBlocks()) void save({ links: tidy });
+  };
+  const visit = (url: string) => { setError(''); void Linking.openURL(url).catch(() => setError(url.startsWith('mailto:') ? 'No email app is set up. Write to support@tavvy.com.' : 'This could not be opened on your phone.')); };
+  const web = (path: string) => visit('https://tavvy.com' + path);
+
+  const problem = !!error && <Note>{copy(error)}</Note>, back = () => section ? !busy && open('') : navigation.goBack();
+  const button = (press: () => void) => <Main text={copy(busy ? 'Saving…' : 'Save')} disabled={busy} onPress={press} />, lead = (text: string) => <View style={{ marginTop: -22, marginBottom: 20 }}><Hint>{text}</Hint></View>;
+  if (loading || !user || !w) return <StepScreen step={0} of={0} onBack={() => navigation.goBack()}><Title>{copy('Your restaurant')}</Title>
+    {loading ? <Hint>{copy('Loading…')}</Hint> : !user ? <Main text={copy('Sign in')} onPress={() => navigation.navigate('Login', { returnTo: 'RestaurantWorkspace', returnParams: { placeId } })} />
+      : isPlaceId(placeId) ? <>{problem}<Main text={copy('Try again')} onPress={() => void load()} /></> : <><Note>{copy('We could not load this place.')}</Note><Main text={copy('Find my restaurant')} onPress={() => navigation.navigate('ClaimBusiness', {})} /></>}</StepScreen>;
+
+  const claim = w.claim, card = w.cards?.find(item => item.place_id === placeId), seePage = <Quiet text={copy('See the page people see')} onPress={() => navigation.navigate('PlaceDetails', { placeId })} />;
+  if (!w.canManage) return <StepScreen step={0} of={0} scrollKey="claim" onBack={back}>
+    <Title kicker={w.place.name}>{copy(!claim ? 'Is this your restaurant?' : claim.status === 'rejected' ? 'We need more proof' : 'We are checking that it is yours')}</Title>
+    <Text style={{ color: c.text, fontSize: 17, lineHeight: 25, marginTop: -8 }}>{copy(!claim ? 'Ask to manage it. Once we confirm it is yours, you can edit the page.' : claim.status === 'rejected' ? 'We could not confirm that this restaurant is yours yet. Write to us and we will help.' : 'Your request is saved. You can edit the page once we confirm. Come back here to see the answer.')}</Text>
+    {!!claim?.review_notes && <Note>{claim.review_notes}</Note>}
+    {!!claim && <Hint>{[copy('Sent on {{date}}').replace('{{date}}', new Date(claim.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })), claim.business_email].filter(Boolean).join('\n')}</Hint>}{problem}
+    {!claim ? <Main text={copy('Ask to manage this restaurant')} onPress={() => navigation.navigate('ClaimBusiness', { placeId })} /> : claim.status === 'rejected' ? <><Main text={copy('Send us an email')} onPress={() => visit('mailto:support@tavvy.com')} /><Quiet text={copy('Check again')} onPress={() => void load()} /></> : <Main text={copy('Check again')} onPress={() => void load()} />}{seePage}
+  </StepScreen>;
+  if (section === 'about') return <StepScreen step={0} of={0} scrollKey="about" onBack={back}><Title>{copy('Phone, website and description')}</Title>
+    <Field label={copy('Phone')} autoComplete="tel" keyboardType="phone-pad" maxLength={32} value={phone} onChangeText={setPhone} /><Field label={copy('Website')} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={2040} value={website} onChangeText={setWebsite} />
+    <Field label={copy('About your restaurant')} multiline maxLength={2000} value={description} onChangeText={setDescription} />{problem}{button(saveAbout)}</StepScreen>;
+  if (section === 'hours') return <StepScreen step={0} of={0} scrollKey="hours" onBack={back}><Title>{copy('Opening hours')}</Title>{lead(copy('Write the hours like 09:00-17:00. If you close in the middle of the day, use a comma: 12:00-15:00,17:00-22:00. Leave a day empty if you are not sure.'))}
+    {!!w.place.hours && !WEEK_DAYS.some(day => hours[day]) && <Note>{copy('Your saved hours cannot be shown here. Saving this page replaces them.')}</Note>}
+    {WEEK_DAYS.map(day => { const fixed = ALWAYS.includes(hours[day]), set = (value: string) => { setError(''); setHours(old => ({ ...old, [day]: value })); }; return <View key={day}><Heading>{copy(day)}</Heading>{!fixed && <Field accessibilityLabel={copy(day)} placeholder="09:00-17:00" autoCorrect={false} keyboardType="numbers-and-punctuation" maxLength={120} value={hours[day] || ''} onChangeText={set} />}<Chips><Chip text={copy('Closed')} on={hours[day] === 'Closed'} onPress={() => set(hours[day] === 'Closed' ? '' : 'Closed')} /><Chip text={copy('Open 24 hours')} on={hours[day] === 'Open 24 hours'} onPress={() => set(hours[day] === 'Open 24 hours' ? '' : 'Open 24 hours')} /></Chips></View>; })}
+    {problem}{button(saveHours)}</StepScreen>;
+  if (section === 'links') return <StepScreen step={0} of={0} scrollKey="links" onBack={back}><Title>{copy('Social and delivery links')}</Title>{lead(copy('Paste the link to your page on each one. Leave empty what you do not use.'))}
+    {RESTAURANT_LINKS.map(link => <Field key={link.key} label={link.label} placeholder={`${link.domain}/…`} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={2040} value={links[link.key] || ''} onChangeText={value => { setError(''); setLinks(old => ({ ...old, [link.key]: value })); }} />)}{problem}{button(saveLinks)}</StepScreen>;
+  if (section === 'card') { const cards = w.cards?.filter(item => !item.place_id || item.place_id === placeId) || [];
+    return <StepScreen step={0} of={0} scrollKey="card" onBack={back}><Title>{copy('Your restaurant’s card')}</Title>{lead(copy(cards.length ? 'Choose the card that belongs to this restaurant.' : 'Make a digital card for your restaurant, then come back here to connect it.'))}
+      {cards.map(item => <Row key={item.id} role="radio" on={item.place_id === placeId} text={[item.full_name, !item.is_published && copy('Draft')].filter(Boolean).join(' · ')} onPress={() => { if (item.place_id !== placeId) void run(() => linkRestaurantCard(supabase, placeId, item.id), 'Your card is connected'); }} />)}{busy && <Hint>{copy('Saving…')}</Hint>}{problem}
+      {cards.length ? <Quiet text={copy('Make a new card')} onPress={() => navigation.navigate('Menu', { screen: 'ECardNew' })} /> : <Main text={copy('Make a card')} onPress={() => navigation.navigate('Menu', { screen: 'ECardNew' })} />}</StepScreen>; }
+
+  const item = (text: string, done: boolean | null, press: () => void, missing = copy('Not added yet')) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={done === false ? `${text}. ${missing}` : text} onPress={press} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 18, backgroundColor: c.panel, marginBottom: 9 }}>
+    <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 17, lineHeight: 23 }}>{text}</Text>{done === false && <Text style={{ color: c.muted, fontSize: 15, lineHeight: 21 }}>{missing}</Text>}</View>{done === true && <Ionicons name="checkmark-circle" size={21} color={c.link} />}<Ionicons name="chevron-forward" size={18} color={c.muted} /></TouchableOpacity>;
+  const views = w.menu?.view_count, shares = w.menu?.share_count, number = (value: number) => value.toLocaleString(locale);
+  return <StepScreen step={0} of={0} scrollKey="home" onBack={back}><Title>{w.place.name}</Title>{!!message && <View style={{ marginTop: -20, marginBottom: 14 }}><Note>{copy(message)}</Note></View>}{problem}
+    {item(copy('Phone, website and description'), !!w.place.phone, () => open('about'))}
+    {item(copy('Opening hours'), !!w.place.hours && Object.values(w.place.hours as object).some(Boolean), () => open('hours'))}
+    {item(copy('Social and delivery links'), Object.values(w.links || {}).some(Boolean), () => open('links'))}
+    {item(copy('Digital card'), !!card?.is_published, () => open('card'), card ? copy('Connected, but not published yet') : undefined)}
+    {item(copy('Add a story'), (w.storyCount || 0) > 0, () => navigation.navigate('StoryUpload', { placeId, placeName: w.place.name, storyKind: 'owner_highlight' }))}
+    <Heading>{copy('Edit on tavvy.com')}</Heading><View style={{ marginTop: -14, marginBottom: 14 }}><Hint>{copy('These open in your browser. Sign in there with the same account.')}</Hint></View>
+    {item(copy('Menu'), !!w.menu?.is_active, () => web(`/place/${placeId}/menu-editor`))}
+    {item(copy('Name, address and map'), null, () => web(`/app/business/${placeId}#profile`))}
+    {item(copy('Photos and stories'), null, () => web(`/app/business/${placeId}/media`))}
+    {item(copy('Settings for table orders'), null, () => web(`/place/${placeId}/ordering-settings`))}
+    {item(copy('Kitchen orders'), null, () => web(`/place/${placeId}/dashboard`))}
+    {views != null && <Hint>{[copy('Your menu was opened {{count}} times.').replace('{{count}}', number(views)), shares != null && copy('It was shared {{count}} times.').replace('{{count}}', number(shares))].filter(Boolean).join(' ')}</Hint>}
+    <Main text={copy('See the page people see')} onPress={() => navigation.navigate('PlaceDetails', { placeId })} />
+  </StepScreen>;
 }

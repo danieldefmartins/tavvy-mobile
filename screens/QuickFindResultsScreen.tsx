@@ -1,520 +1,100 @@
-// =============================================
-// QUICK FIND RESULTS SCREEN
-// =============================================
-// Shows places matching the selected Quick Find preset tags
-
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  Image,
-  ActivityIndicator,
-  Dimensions,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+/** One quick list ("Restrooms", "Coffee & WiFi"): the closest places first, with the way to get there. */
+import React, { useEffect, useRef, useState } from 'react';
+import { Linking, View } from 'react-native';
+import * as Location from 'expo-location';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { supabase } from '../lib/supabaseClient';
-import { useThemeContext } from '../contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
+import PlaceRow from '../components/PlaceRow';
+import { Field, Hint, Main, Note, Quiet, StepScreen, Title } from '../components/steps/StepScreen';
+import { useCatalogCopy, useReviewWord } from '../hooks/useCatalogCopy';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { categoryName } from '../lib/categoryName';
+import { openWords } from '../lib/hoursWords';
+import { isCanonicalPlaceId } from '../lib/placeDetailsLookup';
+import { openLineFrom, parseHours } from '../lib/placeHours';
+import { searchAcrossProviders } from '../lib/placeSearch';
+import { placeTimeZone } from '../lib/placeTimeZone';
+import { distanceKm, SearchCoordinates, SearchPlace } from '../lib/searchIntent';
+import { formatDistanceMeters } from '../lib/settingsPreferences';
+import { supabase } from '../lib/supabaseClient';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+type Where = { coordinates?: SearchCoordinates; town?: string };
+type Found = SearchPlace & { open?: string };
+const REACH_KM = 50, CLOSE_KM = 0.075;
+const plain = (text?: string) => (text || '').toLowerCase().trim();
+const kindOf = (labels: any) => categoryName(Array.isArray(labels) ? labels[0] : labels);
 
-interface RouteParams {
-  tags: string[];
-  label: string;
-  icon: string;
+/** Places people shared a story about in the last month under one of these words. */
+async function fromStories(tags: string[], where: Where): Promise<Found[]> {
+  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  const { data: stories, error } = await supabase.from('place_stories').select('place_id').eq('status', 'active').gte('created_at', since).overlaps('tags', tags);
+  if (error) throw error;
+  const ids = [...new Set((stories || []).map((story: any) => story.place_id).filter(Boolean))].slice(0, 100); if (!ids.length) return [];
+  // A story can point at one of our own places or at one from the big places list.
+  const ours = ids.filter(isCanonicalPlaceId), other = ids.filter(id => !isCanonicalPlaceId(id)), rows: Found[] = [];
+  if (ours.length) { const { data, error: problem } = await supabase.from('places').select('id, name, tavvy_category, tavvy_subcategory, street, city, region, latitude, longitude, cover_image_url').eq('status', 'active').in('id', ours); if (problem) throw problem; rows.push(...(data || []).map((row: any): Found => ({ ...row, category: row.tavvy_category, subcategory: row.tavvy_subcategory, address: row.street }))); }
+  if (other.length) { const { data, error: problem } = await supabase.from('fsq_places_raw').select('fsq_place_id, name, fsq_category_labels, locality, region, address, latitude, longitude').in('fsq_place_id', other).is('date_closed', null); if (problem) throw problem; rows.push(...(data || []).map((row: any): Found => ({ id: `fsq:${row.fsq_place_id}`, name: row.name, category: kindOf(row.fsq_category_labels), city: row.locality, region: row.region, address: row.address, latitude: row.latitude, longitude: row.longitude }))); }
+  return rows.map(place => ({ ...place, distance: where.coordinates && place.latitude != null && place.longitude != null ? distanceKm(where.coordinates, place as SearchCoordinates) * 1000 : undefined }))
+    .filter(place => where.coordinates ? place.distance !== undefined && place.distance <= REACH_KM * 1000 : !!plain(place.city) && plain(where.town).split(',')[0].trim() === plain(place.city));
 }
-
-interface Place {
-  fsq_place_id: string;
-  name: string;
-  fsq_category_labels?: string;
-  locality?: string;
-  region?: string;
-  address?: string;
-  story_count?: number;
+async function findPlaces(tags: string[], where: Where): Promise<Found[]> {
+  const words = tags.slice(0, 5).map(tag => tag.replace(/[_-]+/g, ' ').trim()).filter(Boolean), context = where.coordinates ? { mode: 'current' as const, coordinates: where.coordinates, radiusKm: REACH_KM } : { location: where.town };
+  const [stories, ...searches] = await Promise.allSettled([fromStories(tags, where), ...words.map(word => searchAcrossProviders(word, 50, context).then(found => found.places as Found[]))]);
+  if (searches.every(result => result.status === 'rejected') && (stories.status === 'rejected' || !stories.value.length)) throw new Error('No provider answered');
+  const list: Found[] = [];
+  for (const result of [...searches, stories]) if (result.status === 'fulfilled') for (const place of result.value) {
+    const same = list.some(kept => kept.id === place.id || (plain(kept.name) === plain(place.name) && kept.latitude != null && place.latitude != null && distanceKm(kept as SearchCoordinates, place as SearchCoordinates) < CLOSE_KM));
+    if (!same) list.push(place);
+  }
+  if (where.coordinates) list.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+  return list.slice(0, 60);
+}
+/** Only says open or closed when we have full hours and know the local time. */
+async function addHours(places: Found[]): Promise<Found[]> {
+  const ids = places.map(place => place.id).filter(isCanonicalPlaceId); if (!ids.length) return places;
+  const { data, error } = await supabase.from('places').select('id, hours').in('id', ids); if (error) return places;
+  const hours = new Map((data || []).map((row: any) => [row.id, row.hours]));
+  return places.map(place => hours.get(place.id) ? { ...place, open: openLineFrom(parseHours(hours.get(place.id)).byDow, placeTimeZone(place.latitude, place.longitude)) } : place);
 }
 
 export default function QuickFindResultsScreen() {
-  const { t } = useTranslation();
-  const navigation = useNavigation();
-  const route = useRoute();
-  const { tags, label, icon } = (route.params as RouteParams) || { tags: [], label: 'Results', icon: '🔍' };
-  const { theme, isDark } = useThemeContext();
-
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    loadPlaces();
-  }, [tags]);
-
-  const loadPlaces = async () => {
-    setIsLoading(true);
-    setError(null);
-    
+  const navigation = useNavigation<any>(), route = useRoute<any>(), copy = useReleaseCopy(), word = useCatalogCopy(), said = useReviewWord(), locale = useTranslation().i18n.language || 'en';
+  const tags: string[] = Array.isArray(route.params?.tags) ? route.params.tags : [], label: string = route.params?.label || '', tagKey = tags.join('|');
+  const [where, setWhere] = useState<Where | null>(null), [asking, setAsking] = useState(true), [refused, setRefused] = useState(false), [town, setTown] = useState('');
+  const [places, setPlaces] = useState<Found[] | null>(null), [failed, setFailed] = useState(false), [retry, setRetry] = useState(0), [shown, setShown] = useState(20), [problem, setProblem] = useState(''), turn = useRef(0);
+  const locate = async (ask: boolean) => {
+    setRefused(false); setAsking(true);
     try {
-      // First, find places with stories that have matching tags
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      
-      const { data: storiesData, error: storiesError } = await supabase
-        .from('place_stories')
-        .select('place_id')
-        .eq('status', 'active')
-        .gte('created_at', thirtyDaysAgo)
-        .overlaps('tags', tags);
-
-      if (storiesError) throw storiesError;
-
-      // Count stories per place
-      const placeCounts = new Map<string, number>();
-      storiesData?.forEach(story => {
-        const count = placeCounts.get(story.place_id) || 0;
-        placeCounts.set(story.place_id, count + 1);
-      });
-
-      const placeIds = Array.from(placeCounts.keys());
-
-      if (placeIds.length === 0) {
-        // If no places with matching story tags, search by category/name
-        const { data: fallbackPlaces, error: fallbackError } = await supabase
-          .from('fsq_places_raw')
-          .select('fsq_place_id, name, fsq_category_labels, locality, region, address')
-          .or(tags.map(tag => `name.ilike.%${tag}%,fsq_category_labels.ilike.%${tag}%`).join(','))
-          .limit(20);
-
-        if (fallbackError) throw fallbackError;
-        
-        setPlaces(fallbackPlaces?.map(p => ({ ...p, story_count: 0 })) || []);
-        return;
-      }
-
-      // Fetch place details
-      const { data: placeDetails, error: placeError } = await supabase
-        .from('fsq_places_raw')
-        .select('fsq_place_id, name, fsq_category_labels, locality, region, address')
-        .in('fsq_place_id', placeIds);
-
-      if (placeError) throw placeError;
-
-      // Merge with story counts and sort by count
-      const mergedPlaces = placeDetails?.map(place => ({
-        ...place,
-        story_count: placeCounts.get(place.fsq_place_id) || 0,
-      })).sort((a, b) => (b.story_count || 0) - (a.story_count || 0)) || [];
-
-      setPlaces(mergedPlaces);
-    } catch (err) {
-      console.error('Error loading quick find places:', err);
-      setError('Failed to load places. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
+      const { status } = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
+      if (status !== 'granted') { if (ask) setRefused(true); return; }
+      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setWhere({ coordinates: { latitude: coords.latitude, longitude: coords.longitude } });
+    } catch { setRefused(true); } finally { setAsking(false); }
   };
-
-  const handlePlacePress = (place: Place) => {
-    (navigation as any).navigate('PlaceDetails', { placeId: place.fsq_place_id });
-  };
-
-  const extractCategory = (category?: string): string => {
-    if (!category) return 'Place';
-    const parts = category.split('>');
-    return parts[parts.length - 1]?.trim() || 'Place';
-  };
-
-  const renderPlace = ({ item }: { item: Place }) => (
-    <TouchableOpacity
-      style={[styles.placeCard, { backgroundColor: isDark ? theme.cardBackground : '#fff' }]}
-      onPress={() => handlePlacePress(item)}
-      activeOpacity={0.8}
-    >
-      <View style={styles.imageContainer}>
-        {false ? (
-          <Image source={{ uri: '' }} style={styles.placeImage} />
-        ) : (
-          <View style={[styles.placeholderImage, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]}>
-            <Ionicons name="business" size={32} color={isDark ? '#6B7280' : '#9CA3AF'} />
-          </View>
-        )}
-        {(item.story_count || 0) > 0 && (
-          <View style={styles.storyBadge}>
-            <Ionicons name="videocam" size={12} color="#fff" />
-            <Text style={styles.storyCount}>{item.story_count}</Text>
-          </View>
-        )}
-      </View>
-      <View style={styles.placeInfo}>
-        <Text style={[styles.placeName, { color: isDark ? theme.text : '#1F2937' }]} numberOfLines={1}>
-          {item.name}
-        </Text>
-        <Text style={[styles.placeCategory, { color: isDark ? theme.textSecondary : '#6B7280' }]}>
-          {extractCategory(item.fsq_category_labels)}
-        </Text>
-        {item.locality && (
-          <Text style={[styles.placeLocation, { color: isDark ? theme.textSecondary : '#9CA3AF' }]} numberOfLines={1}>
-            {item.locality}{item.region ? `, ${item.region}` : ''}
-          </Text>
-        )}
-      </View>
-      <Ionicons name="chevron-forward" size={20} color={isDark ? theme.textSecondary : '#9CA3AF'} />
-    </TouchableOpacity>
-  );
-
-  return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? theme.background : '#F9FAFB' }]} edges={['top']}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: isDark ? theme.cardBackground : '#fff' }]}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={isDark ? theme.text : '#1F2937'} />
-        </TouchableOpacity>
-        <View style={styles.headerContent}>
-          <Text style={styles.headerIcon}>{icon}</Text>
-          <Text style={[styles.headerTitle, { color: isDark ? theme.text : '#1F2937' }]}>{label}</Text>
-        </View>
-        <View style={styles.headerSpacer} />
-      </View>
-
-      {/* Tags */}
-      <View style={styles.tagsContainer}>
-        {tags.map((tag, index) => (
-          <View key={index} style={[styles.tag, { backgroundColor: isDark ? '#374151' : '#E5E7EB' }]}>
-            <Text style={[styles.tagText, { color: isDark ? theme.text : '#374151' }]}>#{tag}</Text>
-          </View>
-        ))}
-      </View>
-
-      {/* Content */}
-      {isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#8A05BE" />
-          <Text style={[styles.loadingText, { color: isDark ? theme.textSecondary : '#6B7280' }]}>
-            Finding places...
-          </Text>
-        </View>
-      ) : error ? (
-        <View style={styles.errorContainer}>
-          <Ionicons name="alert-circle" size={48} color="#EF4444" />
-          <Text style={[styles.errorText, { color: isDark ? theme.text : '#1F2937' }]}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={loadPlaces}>
-            <Text style={styles.retryText}>Try Again</Text>
-          </TouchableOpacity>
-        </View>
-      ) : places.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          {/* Encouraging Growth Message */}
-          <View style={styles.emptyIconContainer}>
-            <LinearGradient
-              colors={['#F59E0B', '#FBBF24']}
-              style={styles.emptyIconGradient}
-            >
-              <Ionicons name="rocket" size={40} color="#fff" />
-            </LinearGradient>
-          </View>
-          <Text style={[styles.emptyTitle, { color: isDark ? theme.text : '#1F2937' }]}>
-            We're Building Something Amazing!
-          </Text>
-          <Text style={[styles.emptySubtitle, { color: isDark ? theme.textSecondary : '#6B7280' }]}>
-            Perfect "{label}" recommendations coming soon
-          </Text>
-          <View style={[styles.emptyCard, { backgroundColor: isDark ? theme.cardBackground : '#fff' }]}>
-            <View style={styles.emptyCardRow}>
-              <Ionicons name="trending-up" size={24} color="#00C2CB" />
-              <View style={styles.emptyCardText}>
-                <Text style={[styles.emptyCardTitle, { color: isDark ? theme.text : '#1F2937' }]}>
-                  Growing Fast
-                </Text>
-                <Text style={[styles.emptyCardDesc, { color: isDark ? theme.textSecondary : '#6B7280' }]}>
-                  Thousands of new users are joining daily, adding reviews and stories
-                </Text>
-              </View>
-            </View>
-            <View style={styles.emptyCardDivider} />
-            <View style={styles.emptyCardRow}>
-              <Ionicons name="sparkles" size={24} color="#8A05BE" />
-              <View style={styles.emptyCardText}>
-                <Text style={[styles.emptyCardTitle, { color: isDark ? theme.text : '#1F2937' }]}>
-                  Personalized For You
-                </Text>
-                <Text style={[styles.emptyCardDesc, { color: isDark ? theme.textSecondary : '#6B7280' }]}>
-                  We need more data to recommend the perfect places just for you
-                </Text>
-              </View>
-            </View>
-            <View style={styles.emptyCardDivider} />
-            <View style={styles.emptyCardRow}>
-              <Ionicons name="calendar" size={24} color="#8A05BE" />
-              <View style={styles.emptyCardText}>
-                <Text style={[styles.emptyCardTitle, { color: isDark ? theme.text : '#1F2937' }]}>
-                  Check Back Soon
-                </Text>
-                <Text style={[styles.emptyCardDesc, { color: isDark ? theme.textSecondary : '#6B7280' }]}>
-                  Come back in 2-3 weeks for amazing personalized recommendations!
-                </Text>
-              </View>
-            </View>
-          </View>
-          <TouchableOpacity 
-            style={styles.exploreButton}
-            onPress={() => navigation.goBack()}
-          >
-            <LinearGradient
-              colors={['#8A05BE', '#2563EB']}
-              style={styles.exploreButtonGradient}
-            >
-              <Text style={styles.exploreButtonText}>Explore Other Features</Text>
-              <Ionicons name="arrow-forward" size={18} color="#fff" />
-            </LinearGradient>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <FlatList
-          data={places}
-          renderItem={renderPlace}
-          keyExtractor={(item) => item.fsq_place_id}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
-    </SafeAreaView>
-  );
+  // Already said yes to location before? Go straight to the list.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void locate(false); }, []);
+  useEffect(() => {
+    if (!where) return; const mine = ++turn.current; setPlaces(null); setFailed(false); setShown(20);
+    findPlaces(tags, where).then(found => {
+      if (mine !== turn.current) return; setPlaces(found);
+      void addHours(found).then(full => { if (mine === turn.current) setPlaces(full); }).catch(() => {});
+    }).catch(error => { console.warn('[quick find]', error); if (mine === turn.current) setFailed(true); });
+    return () => { turn.current++; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [where, tagKey, retry]);
+  const directions = (place: Found) => { setProblem(''); const to = place.latitude != null && place.longitude != null ? `${place.latitude},${place.longitude}` : [place.name, place.address, place.city, place.region].filter(Boolean).join(', '); void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}`).catch(() => setProblem('That link did not open. Please try again.')); };
+  const another = () => { turn.current++; setWhere(null); setPlaces(null); setFailed(false); setProblem(''); };
+  return <StepScreen step={0} of={0} onBack={() => navigation.goBack()} scrollKey={where ? 'list' : 'ask'}>
+    <Title kicker={where?.town || (where ? copy('Near you') : undefined)}>{label ? said(label) : copy('Find a place')}</Title>
+    {!where ? asking ? <Hint>{copy('Finding you…')}</Hint> : <>
+      {refused && <><Note>{copy('Your phone is not sharing your location. Type a town instead.')}</Note><View style={{ height: 18 }} /></>}
+      <Field label={copy('City')} value={town} onChangeText={setTown} autoCapitalize="words" returnKeyType="search" onSubmitEditing={() => { if (town.trim()) setWhere({ town: town.trim() }); }} />
+      <Main text={copy('Show places')} disabled={!town.trim()} onPress={() => setWhere({ town: town.trim() })} /><Quiet text={copy('Use my location')} onPress={() => void locate(true)} /></>
+      : failed ? <><Note>{copy('We could not load this. Check your internet and try again.')}</Note><Main text={copy('Try again')} onPress={() => setRetry(value => value + 1)} /><Quiet text={copy('Look somewhere else')} onPress={another} /></>
+      : !places ? <Hint>{copy('Loading…')}</Hint>
+      : !places.length ? <><Note>{copy('We do not know any here yet.')}</Note><Main text={copy('Look somewhere else')} onPress={another} /></>
+      : <>{places.slice(0, shown).map(place => <PlaceRow key={place.id} name={place.name} photo={place.cover_image_url || place.photo_url} line={[formatDistanceMeters(place.distance), word(categoryName(place.subcategory || place.category)), place.distance === undefined && (place.address || place.city)].filter(Boolean).join(' · ')} note={place.open ? openWords(place.open, copy, locale) : undefined} onPress={() => navigation.navigate('PlaceDetails', { placeId: place.id })} action={{ icon: 'navigate-outline', label: `${copy('Directions')}: ${place.name}`, onPress: () => directions(place) }} />)}
+        {!!problem && <Note>{copy(problem)}</Note>}{places.length > shown && <Quiet text={copy('Show more')} onPress={() => setShown(shown + 20)} />}<Quiet text={copy('Look somewhere else')} onPress={another} /></>}
+  </StepScreen>;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  backButton: {
-    padding: 8,
-    marginLeft: -8,
-  },
-  headerContent: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  headerIcon: {
-    fontSize: 24,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  headerSpacer: {
-    width: 40,
-  },
-  tagsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  tag: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  tagText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
-  },
-  loadingText: {
-    fontSize: 14,
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    gap: 12,
-  },
-  errorText: {
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  retryButton: {
-    backgroundColor: '#8A05BE',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
-    marginTop: 8,
-  },
-  retryText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    gap: 16,
-  },
-  emptyIconContainer: {
-    marginBottom: 8,
-  },
-  emptyIconGradient: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  emptyTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: 15,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  emptyCard: {
-    width: '100%',
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  emptyCardRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 8,
-  },
-  emptyCardText: {
-    flex: 1,
-    gap: 2,
-  },
-  emptyCardTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  emptyCardDesc: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  emptyCardDivider: {
-    height: 1,
-    backgroundColor: '#E5E7EB',
-    marginVertical: 8,
-  },
-  exploreButton: {
-    marginTop: 8,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  exploreButtonGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    gap: 8,
-  },
-  exploreButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  listContent: {
-    padding: 16,
-    gap: 12,
-  },
-  placeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  imageContainer: {
-    position: 'relative',
-    width: 64,
-    height: 64,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  placeImage: {
-    width: '100%',
-    height: '100%',
-  },
-  placeholderImage: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  storyBadge: {
-    position: 'absolute',
-    bottom: 4,
-    right: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 10,
-    gap: 4,
-  },
-  storyCount: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  placeInfo: {
-    flex: 1,
-    marginLeft: 12,
-    gap: 2,
-  },
-  placeName: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  placeCategory: {
-    fontSize: 13,
-  },
-  placeLocation: {
-    fontSize: 12,
-  },
-});

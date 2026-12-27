@@ -1,1244 +1,176 @@
-// =============================================
-// STORY UPLOAD SCREEN
-// =============================================
-// Allows users to record/upload short videos (max 15 seconds)
-// and add tags for discovery
-
-import React, { useState, useRef, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  ScrollView,
-  Alert,
-  ActivityIndicator,
-  Dimensions,
-  Platform,
-  Image,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+/** Share a story: pick the photo or video, pick the place if we do not know it, say something if you like, post. Same as the website. */
+import React, { useEffect, useRef, useState } from 'react';
+import { Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { CameraView, CameraType, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
-import * as ImagePicker from 'expo-image-picker';
+import { CameraType, CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import * as FileSystem from 'expo-file-system';
-import { Video, ResizeMode } from 'expo-av';
-import { supabase } from '../lib/supabaseClient';
+import * as ImagePicker from 'expo-image-picker';
+import { ResizeMode, Video } from 'expo-av';
+import { Done, Field, Heading, Hint, Main, Note, Quiet, Row, StepScreen, Title, Toggle, useStepColors } from '../components/steps/StepScreen';
+import { useAuth } from '../contexts/AuthContext';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { findPlacesAtAddress } from '../lib/addPlaceFlow';
 import { getStoryPublishAccess, hasStoryOwnerAccess, publishUploadedStory, StoryKind, StoryPublishError, storyMediaDetails } from '../lib/storyPublishing';
-import { useTranslation } from 'react-i18next';
-import { 
-  getQuickFindPresets, 
-  QuickFindPreset,
-  getCurrentLocation,
-  canUserCreateStory,
-  DEFAULT_RADIUS_METERS,
-  STORY_EXPIRY_HOURS,
-} from '../lib/storyService';
+import { canUserCreateStory, getCurrentLocation } from '../lib/storyService';
+import { supabase } from '../lib/supabaseClient';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const MAX_VIDEO_DURATION = 15; // seconds
-
-// Suggested tags for quick selection
-const SUGGESTED_TAGS = [
-  'coffee', 'wifi', 'workspace', 'late night', 'family friendly',
-  'romantic', 'pet friendly', 'live music', 'outdoor seating',
-  'happy hour', 'brunch', 'vegan', 'gluten free', 'craft beer',
-  'cocktails', 'views', 'cozy', 'trendy', 'hidden gem', 'local favorite'
-];
-
-interface RouteParams {
-  storyKind?: StoryKind;
-  placeId?: string;
-  placeName?: string;
-  placeLatitude?: number;
-  placeLongitude?: number;
-  universeId?: string;
-  universeName?: string;
-}
-
-interface Place {
-  id: string;
-  name: string;
-  cover_image_url: string | null;
-  category: string | null;
-  latitude?: number;
-  longitude?: number;
-}
+const MAX_SECONDS = 15;
+type Params = { storyKind?: StoryKind; placeId?: string; placeName?: string; placeLatitude?: number; placeLongitude?: number; universeId?: string; universeName?: string };
+type Place = { id: string; name: string; cover_image_url: string | null; detail?: string };
+type Media = { uri: string; mime: string; type: 'video' | 'image' };
+const toPlace = (row: any): Place => ({ id: row.id, name: row.name, cover_image_url: row.cover_image_url || null, detail: [row.street, row.city].filter(Boolean).join(', ') });
+const decode = (base64: string) => { const text = atob(base64), bytes = new Uint8Array(text.length); for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i); return bytes; };
 
 export default function StoryUploadScreen() {
-  const { t } = useTranslation();
-  const navigation = useNavigation();
-  const route = useRoute();
-  const { storyKind: initialStoryKind, placeId: initialPlaceId, placeName: initialPlaceName, placeLatitude, placeLongitude, universeId, universeName } = (route.params as RouteParams) || {};
+  const navigation = useNavigation<any>(), route = useRoute<any>(), copy = useReleaseCopy(), c = useStepColors(), { user } = useAuth();
+  const { storyKind: wantedKind, placeId: fixedId, placeName: fixedName, universeId, universeName } = (route.params as Params) || {};
+  const [access, setAccess] = useState<'checking' | 'ok' | 'signin' | 'blocked'>('checking'), [blocked, setBlocked] = useState('');
+  const [chosen, setChosen] = useState<Place | null>(null), [media, setMedia] = useState<Media | null>(null), [camera, setCamera] = useState(false), [caption, setCaption] = useState('');
+  const [owner, setOwner] = useState(false), [keep, setKeep] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState(''), [done, setDone] = useState<StoryKind | ''>('');
+  const pending = useRef<{ uri: string; placeId: string; path: string } | null>(null), working = useRef(false);
+  const placeId = chosen?.id || fixedId, placeName = chosen?.name || fixedName;
 
-  // Place selection state (for universe-level story uploads)
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
-  const [showPlaceSelector, setShowPlaceSelector] = useState(false);
-  const [loadingPlaces, setLoadingPlaces] = useState(false);
-
-  // Derived place values
-  const placeId = selectedPlace?.id || initialPlaceId;
-  const placeName = selectedPlace?.name || initialPlaceName;
-
-  // Location gating state
-  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [locationError, setLocationError] = useState<string | null>(null);
-  const [isWithinRange, setIsWithinRange] = useState<boolean | null>(null);
-  const [distanceToPlace, setDistanceToPlace] = useState<number | null>(null);
-  const [canPost, setCanPost] = useState<boolean>(true);
-  const [canPostError, setCanPostError] = useState<string | null>(null);
-  const [checkingPermissions, setCheckingPermissions] = useState(true);
-
-  // Camera state
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const [micPermission, requestMicPermission] = useMicrophonePermissions();
-  const [facing, setFacing] = useState<CameraType>('back');
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingDuration, setRecordingDuration] = useState(0);
-  const cameraRef = useRef<CameraView>(null);
-  const recordingTimer = useRef<NodeJS.Timeout | null>(null);
-
-  // Media state
-  const [mediaUri, setMediaUri] = useState<string | null>(null);
-  const [mediaType, setMediaType] = useState<'video' | 'image'>('video');
-  const [thumbnailUri, setThumbnailUri] = useState<string | null>(null);
-
-  // Form state
-  const [caption, setCaption] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [customTag, setCustomTag] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [storyKind, setStoryKind] = useState<StoryKind>('customer');
-  const [canPublishHighlight, setCanPublishHighlight] = useState(false);
-  const [mediaMime, setMediaMime] = useState('');
-  const pendingUpload = useRef<{ uri: string; placeId: string; path: string } | null>(null);
-
+  const check = async () => {
+    setAccess('checking');
+    try { const { data } = await supabase.auth.getUser(); if (!data.user) { setAccess('signin'); return; } const result = await canUserCreateStory(data.user.id); setBlocked(result.reason || ''); setAccess(result.allowed ? 'ok' : 'blocked'); }
+    catch { setBlocked(''); setAccess('blocked'); }
+  };
+  useEffect(() => { void check(); }, [user?.id]);
+  // Only a verified owner of this place may keep a story on the page.
   useEffect(() => {
-    let current = true;
-    setCanPublishHighlight(false);
-    setStoryKind('customer');
-    if (placeId) hasStoryOwnerAccess(supabase, placeId).then(allowed => {
-      if (!current) return;
-      setCanPublishHighlight(allowed);
-      if (allowed && initialStoryKind === 'owner_highlight') setStoryKind('owner_highlight');
-    });
+    let current = true; setOwner(false); setKeep(false);
+    if (placeId && user) hasStoryOwnerAccess(supabase, placeId).then(allowed => { if (!current) return; setOwner(allowed); setKeep(allowed && wantedKind === 'owner_highlight'); }).catch(() => {});
     return () => { current = false; };
-  }, [placeId, initialStoryKind]);
+  }, [placeId, wantedKind, user?.id]);
 
-  // Screen mode
-  const [mode, setMode] = useState<'camera' | 'preview' | 'details'>('camera');
-
-  // Quick find presets for tag suggestions
-  const [presets, setPresets] = useState<QuickFindPreset[]>([]);
-
-  useEffect(() => {
-    loadPresets();
-    checkLocationAndPermissions();
-  }, []);
-
-  // Load places when universeId is provided (for universe-level story uploads)
-  useEffect(() => {
-    const loadPlacesForUniverse = async () => {
-      if (!universeId || initialPlaceId) return; // Skip if placeId already provided
-      
-      setLoadingPlaces(true);
-      try {
-        // Get place IDs for this universe
-        const { data: placeLinks } = await supabase
-          .from('atlas_universe_places')
-          .select('place_id')
-          .eq('universe_id', universeId);
-        
-        if (!placeLinks || placeLinks.length === 0) {
-          setPlaces([]);
-          return;
-        }
-
-        const placeIds = placeLinks.map(link => link.place_id);
-
-        // Fetch place details
-        const { data: placesData } = await supabase
-          .from('places')
-          .select('id, name, cover_image_url, category, latitude, longitude')
-          .in('id', placeIds)
-          .order('name');
-
-        if (placesData) {
-          setPlaces(placesData);
-        }
-      } catch (err) {
-        console.error('Error loading places:', err);
-      } finally {
-        setLoadingPlaces(false);
-      }
-    };
-
-    loadPlacesForUniverse();
-  }, [universeId, initialPlaceId]);
-
-  // Check location gating and user permissions
-  const checkLocationAndPermissions = async () => {
-    setCheckingPermissions(true);
-    setCanPostError(null);
-    setLocationError(null);
+  const take = (next: Media) => { setProblem(''); if (!storyMediaDetails(next.uri, next.mime)) { setProblem('Choose a JPEG, PNG, WebP, HEIC, MP4, MOV or WebM file.'); return; } setMedia(next); setCamera(false); };
+  const pickFromPhone = async () => {
+    setProblem('');
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Sign in to post a story.');
-      const access = await canUserCreateStory(user.id);
-      if (!access.allowed) throw new Error(access.reason);
-      setCanPost(true);
-      // Request GPS only when a customer chooses Post. A verified owner can
-      // choose a restaurant highlight without granting location access.
-    } catch (error: any) {
-      setCanPost(false);
-      setCanPostError(error.message || 'Story publishing is temporarily unavailable.');
-    } finally { setCheckingPermissions(false); }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.All, allowsEditing: true, aspect: [9, 16], quality: 0.8, videoMaxDuration: MAX_SECONDS }), asset = result.canceled ? null : result.assets[0];
+      if (!asset) return;
+      setCamera(false);
+      if (asset.type === 'video' && asset.duration && asset.duration > MAX_SECONDS * 1000) { setProblem('That video is too long. Choose one of up to 15 seconds.'); return; }
+      take({ uri: asset.uri, mime: asset.mimeType || '', type: asset.type === 'video' ? 'video' : 'image' });
+    } catch (failure) { console.warn('[story pick]', failure); setCamera(false); setProblem('Your photos could not open. Allow photos for Tavvy in your phone settings.'); }
   };
-
-  const loadPresets = async () => {
-    const data = await getQuickFindPresets();
-    setPresets(data);
-  };
-
-  // Request permissions on mount
-  useEffect(() => {
-    if (!cameraPermission?.granted) {
-      requestCameraPermission();
-    }
-    if (!micPermission?.granted) {
-      requestMicPermission();
-    }
-  }, []);
-
-  // Recording timer
-  useEffect(() => {
-    if (isRecording) {
-      recordingTimer.current = setInterval(() => {
-        setRecordingDuration(prev => {
-          if (prev >= MAX_VIDEO_DURATION) {
-            stopRecording();
-            return prev;
-          }
-          return prev + 1;
-        });
-      }, 1000);
-    } else {
-      if (recordingTimer.current) {
-        clearInterval(recordingTimer.current);
-        recordingTimer.current = null;
-      }
-      setRecordingDuration(0);
-    }
-
-    return () => {
-      if (recordingTimer.current) {
-        clearInterval(recordingTimer.current);
-      }
-    };
-  }, [isRecording]);
-
-  const startRecording = async () => {
-    if (!cameraRef.current) return;
-
+  const post = async () => {
+    if (!media || !placeId || working.current) return; working.current = true; setBusy(true); setProblem('');
+    const kind: StoryKind = keep ? 'owner_highlight' : 'customer';
     try {
-      setIsRecording(true);
-      const video = await cameraRef.current.recordAsync({
-        maxDuration: MAX_VIDEO_DURATION,
-      });
-      
-      if (video?.uri) {
-        setMediaUri(video.uri);
-        setMediaMime('');
-        setMediaType('video');
-        setMode('preview');
-      }
-    } catch (error) {
-      console.error('Error recording video:', error);
-      Alert.alert('Error', 'Failed to record video. Please try again.');
-    } finally {
-      setIsRecording(false);
-    }
-  };
-
-  const stopRecording = async () => {
-    if (!cameraRef.current || !isRecording) return;
-    
-    try {
-      await cameraRef.current.stopRecording();
-    } catch (error) {
-      console.error('Error stopping recording:', error);
-    }
-    setIsRecording(false);
-  };
-
-  const takePhoto = async () => {
-    if (!cameraRef.current) return;
-
-    try {
-      const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.8,
-      });
-      
-      if (photo?.uri) {
-        setMediaUri(photo.uri);
-        setMediaMime('image/jpeg');
-        setMediaType('image');
-        setMode('preview');
-      }
-    } catch (error) {
-      console.error('Error taking photo:', error);
-      Alert.alert('Error', 'Failed to take photo. Please try again.');
-    }
-  };
-
-  const pickFromGallery = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.All,
-        allowsEditing: true,
-        aspect: [9, 16],
-        quality: 0.8,
-        videoMaxDuration: MAX_VIDEO_DURATION,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
-        if (asset.type === 'video' && asset.duration && asset.duration > MAX_VIDEO_DURATION * 1000) {
-          Alert.alert('Choose a shorter video', 'Stories can be up to 15 seconds long.');
-          return;
-        }
-        setMediaUri(asset.uri);
-        setMediaMime(asset.mimeType || '');
-        setMediaType(asset.type === 'video' ? 'video' : 'image');
-        setMode('preview');
-      }
-    } catch (error) {
-      console.error('Error picking media:', error);
-      Alert.alert('Error', 'Failed to select media. Please try again.');
-    }
-  };
-
-  const toggleCamera = () => {
-    setFacing(current => (current === 'back' ? 'front' : 'back'));
-  };
-
-  const retakeMedia = () => {
-    setMediaUri(null);
-    setThumbnailUri(null);
-    setMode('camera');
-  };
-
-  const proceedToDetails = () => {
-    setMode('details');
-  };
-
-  const toggleTag = (tag: string) => {
-    setSelectedTags(prev => 
-      prev.includes(tag) 
-        ? prev.filter(t => t !== tag)
-        : [...prev, tag]
-    );
-  };
-
-  const addCustomTag = () => {
-    const tag = customTag.trim().toLowerCase();
-    if (tag && !selectedTags.includes(tag)) {
-      setSelectedTags(prev => [...prev, tag]);
-      setCustomTag('');
-    }
-  };
-
-  const uploadStory = async () => {
-    if (!mediaUri || !placeId) { Alert.alert('Choose a place and media', 'A story needs a place and a photo or video.'); return; }
-    setIsUploading(true);
-    setUploadProgress(0);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Sign in to post a story.');
-      const media = storyMediaDetails(mediaUri, mediaMime);
-      if (!media) throw new Error('Choose a JPEG, PNG, WebP, HEIC, MP4, MOV or WebM file.');
-      const location = storyKind === 'customer' ? await getCurrentLocation() : null;
-      if (storyKind === 'customer' && !location) throw new Error('Allow location access to share a customer story from this place.');
-      const pending = pendingUpload.current;
-      let path = pending?.uri === mediaUri && pending.placeId === placeId ? pending.path : '';
+      const { data: { user: person } } = await supabase.auth.getUser(); if (!person) throw new Error('Sign in to post a story.');
+      const details = storyMediaDetails(media.uri, media.mime); if (!details) throw new Error('Choose a JPEG, PNG, WebP, HEIC, MP4, MOV or WebM file.');
+      const location = kind === 'customer' ? await getCurrentLocation() : null; if (kind === 'customer' && !location) throw new Error('Allow location access to share a customer story from this place.');
+      // An uncertain post is retried with the same upload, so nothing is posted twice.
+      let path = pending.current?.uri === media.uri && pending.current.placeId === placeId ? pending.current.path : '';
       if (!path) {
-        const access = await getStoryPublishAccess(supabase, placeId, storyKind, location);
-        const fileInfo = await FileSystem.getInfoAsync(mediaUri);
-        if (!fileInfo.exists) throw new Error('This media is no longer available. Choose it again.');
-        if (fileInfo.size > access.max_media_bytes) throw new Error('Choose a photo or video smaller than 50 MB.');
-        path = `${user.id}/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${media.extension}`;
-        setUploadProgress(10);
-        const base64 = await FileSystem.readAsStringAsync(mediaUri, { encoding: FileSystem.EncodingType.Base64 });
-        setUploadProgress(30);
-        const { error: uploadError } = await supabase.storage.from('place-stories').upload(path, decode(base64), {
-          contentType: media.mime, upsert: false,
-        });
-        if (uploadError) {
-          try { await supabase.storage.from('place-stories').remove([path]); } catch {}
-          throw new Error('The media upload did not finish. Check your connection and try again.');
-        }
-        pendingUpload.current = { uri: mediaUri, placeId, path };
+        const allowed = await getStoryPublishAccess(supabase, placeId, kind, location), file = await FileSystem.getInfoAsync(media.uri);
+        if (!file.exists) throw new Error('This photo or video is no longer on your phone. Choose it again.');
+        if (file.size > allowed.max_media_bytes) throw new Error('Choose a photo or video smaller than 50 MB.');
+        path = `${person.id}/${placeId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${details.extension}`;
+        const base64 = await FileSystem.readAsStringAsync(media.uri, { encoding: FileSystem.EncodingType.Base64 });
+        const { error } = await supabase.storage.from('place-stories').upload(path, decode(base64), { contentType: details.mime, upsert: false });
+        if (error) { try { await supabase.storage.from('place-stories').remove([path]); } catch { /* Nothing was published. */ } throw new Error('The upload did not finish. Check your connection and try again.'); }
+        pending.current = { uri: media.uri, placeId, path };
       }
-      setUploadProgress(75);
-      await publishUploadedStory(supabase, { placeId, mediaPath: path, mediaType: media.type,
-        kind: storyKind, caption, tags: selectedTags, location, universeId });
-      pendingUpload.current = null;
-      setUploadProgress(100);
-      Alert.alert('Story published', storyKind === 'owner_highlight'
-        ? 'Your restaurant highlight stays available until you remove it.'
-        : `Your customer story will be visible for ${STORY_EXPIRY_HOURS} hours.`,
-        [{ text: 'OK', onPress: () => navigation.goBack() }]);
-    } catch (error: any) {
-      if (error instanceof StoryPublishError && !error.keepUpload) pendingUpload.current = null;
-      Alert.alert('Story not confirmed', error.message || 'The story could not be published. Please try again.');
-    } finally { setIsUploading(false); setUploadProgress(0); }
+      await publishUploadedStory(supabase, { placeId, mediaPath: path, mediaType: details.type, kind, caption, location, universeId });
+      pending.current = null; setDone(kind);
+    } catch (failure) { if (failure instanceof StoryPublishError && !failure.keepUpload) pending.current = null; console.warn('[story]', failure); setProblem((failure as Error).message || 'We could not finish this story request. Check your connection and try again.'); }
+    finally { working.current = false; setBusy(false); }
   };
 
-  // Helper function to decode base64
-  const decode = (base64: string): Uint8Array => {
-    const binaryString = atob(base64);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-    return bytes;
-  };
-
-  // Render camera view
-  const renderCamera = () => {
-    // Show loading while checking permissions
-    if (checkingPermissions) {
-      return (
-        <View style={styles.permissionContainer}>
-          <ActivityIndicator size="large" color="#8A05BE" />
-          <Text style={styles.permissionTitle}>Checking permissions...</Text>
-          <Text style={styles.permissionText}>
-            Verifying your location and account status.
-          </Text>
-        </View>
-      );
-    }
-
-    // Show error if user cannot post (suspended, rate limited, or out of range)
-    if (!canPost || locationError) {
-      return (
-        <View style={styles.permissionContainer}>
-          <Ionicons name="location-outline" size={64} color="#EF4444" />
-          <Text style={styles.permissionTitle}>Cannot Post Story</Text>
-          <Text style={styles.permissionText}>
-            {canPostError || locationError || 'You cannot post stories at this time.'}
-          </Text>
-          {distanceToPlace && (
-            <Text style={styles.distanceText}>
-              You are {distanceToPlace}m away (max: {DEFAULT_RADIUS_METERS}m)
-            </Text>
-          )}
-          <TouchableOpacity
-            style={styles.permissionButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.permissionButtonText}>Go Back</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.permissionButton, { backgroundColor: '#6B7280', marginTop: 12 }]}
-            onPress={checkLocationAndPermissions}
-          >
-            <Text style={styles.permissionButtonText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
-    if (!cameraPermission?.granted || !micPermission?.granted) {
-      return (
-        <View style={styles.permissionContainer}>
-          <Ionicons name="camera-outline" size={64} color="#6B7280" />
-          <Text style={styles.permissionTitle}>Camera Access Required</Text>
-          <Text style={styles.permissionText}>
-            Please grant camera and microphone permissions to record stories.
-          </Text>
-          <TouchableOpacity
-            style={styles.permissionButton}
-            onPress={() => {
-              requestCameraPermission();
-              requestMicPermission();
-            }}
-          >
-            <Text style={styles.permissionButtonText}>Grant Permissions</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.permissionButton, { marginTop: 12 }]} onPress={pickFromGallery}>
-            <Text style={styles.permissionButtonText}>Choose from Photos</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
-    // Show place selector when universeId is provided but no place selected
-    if (universeId && !placeId && !loadingPlaces) {
-      return (
-        <SafeAreaView style={styles.permissionContainer}>
-          <View style={{ width: '100%', paddingHorizontal: 16 }}>
-            <TouchableOpacity
-              style={{ position: 'absolute', top: 0, left: 16 }}
-              onPress={() => navigation.goBack()}
-            >
-              <Ionicons name="close" size={28} color="#fff" />
-            </TouchableOpacity>
-            
-            <Text style={[styles.permissionTitle, { marginTop: 40 }]}>Select a Place</Text>
-            {universeName && (
-              <Text style={styles.permissionText}>
-                Choose a place in {universeName} to add your story
-              </Text>
-            )}
-            
-            <ScrollView style={{ maxHeight: 400, marginTop: 16 }}>
-              {places.map(place => (
-                <TouchableOpacity
-                  key={place.id}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    padding: 12,
-                    backgroundColor: '#1A1A2E',
-                    borderRadius: 12,
-                    marginBottom: 8,
-                  }}
-                  onPress={() => setSelectedPlace(place)}
-                >
-                  {place.cover_image_url && (
-                    <Image
-                      source={{ uri: place.cover_image_url }}
-                      style={{ width: 50, height: 50, borderRadius: 8, marginRight: 12 }}
-                    />
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>
-                      {place.name}
-                    </Text>
-                    {place.category && (
-                      <Text style={{ color: '#9CA3AF', fontSize: 12, marginTop: 2 }}>
-                        {place.category}
-                      </Text>
-                    )}
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </SafeAreaView>
-      );
-    }
-
-    // Show loading while loading places
-    if (loadingPlaces) {
-      return (
-        <View style={styles.permissionContainer}>
-          <ActivityIndicator size="large" color="#8A05BE" />
-          <Text style={styles.permissionTitle}>Loading places...</Text>
-        </View>
-      );
-    }
-
-    return (
-      <View style={styles.cameraContainer}>
-        <CameraView
-          ref={cameraRef}
-          style={styles.camera}
-          facing={facing}
-          mode="video"
-        >
-          {/* Top Controls */}
-          <SafeAreaView style={styles.cameraTopControls}>
-            <TouchableOpacity
-              style={styles.closeButton}
-              onPress={() => navigation.goBack()}
-            >
-              <Ionicons name="close" size={28} color="#fff" />
-            </TouchableOpacity>
-            
-            <View style={styles.placeInfo}>
-              <Text style={styles.placeLabel}>Posting to</Text>
-              <Text style={styles.placeName} numberOfLines={1}>{placeName}</Text>
-            </View>
-
-            <TouchableOpacity style={styles.flipButton} onPress={toggleCamera}>
-              <Ionicons name="camera-reverse" size={28} color="#fff" />
-            </TouchableOpacity>
-          </SafeAreaView>
-
-          {/* Recording Indicator */}
-          {isRecording && (
-            <View style={styles.recordingIndicator}>
-              <View style={styles.recordingDot} />
-              <Text style={styles.recordingTime}>
-                {recordingDuration}s / {MAX_VIDEO_DURATION}s
-              </Text>
-            </View>
-          )}
-
-          {/* Bottom Controls */}
-          <View style={styles.cameraBottomControls}>
-            {/* Gallery Button */}
-            <TouchableOpacity style={styles.galleryButton} onPress={pickFromGallery}>
-              <Ionicons name="images" size={28} color="#fff" />
-            </TouchableOpacity>
-
-            {/* Record Button */}
-            <TouchableOpacity
-              style={[styles.recordButton, isRecording && styles.recordButtonActive]}
-              onPress={isRecording ? stopRecording : startRecording}
-              onLongPress={startRecording}
-            >
-              {isRecording ? (
-                <View style={styles.stopIcon} />
-              ) : (
-                <View style={styles.recordIcon} />
-              )}
-            </TouchableOpacity>
-
-            {/* Photo Button */}
-            <TouchableOpacity style={styles.photoButton} onPress={takePhoto}>
-              <Ionicons name="camera" size={28} color="#fff" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Instructions */}
-          <Text style={styles.instructions}>
-            {isRecording ? 'Tap to stop recording' : 'Hold to record video • Tap camera for photo'}
-          </Text>
-        </CameraView>
-      </View>
-    );
-  };
-
-  // Render preview
-  const renderPreview = () => (
-    <View style={styles.previewContainer}>
-      {mediaType === 'video' ? (
-        <Video
-          source={{ uri: mediaUri! }}
-          style={styles.previewMedia}
-          resizeMode={ResizeMode.COVER}
-          shouldPlay
-          isLooping
-          isMuted={false}
-        />
-      ) : (
-        <Image source={{ uri: mediaUri! }} style={styles.previewMedia} />
-      )}
-
-      {/* Top Controls */}
-      <SafeAreaView style={styles.previewTopControls}>
-        <TouchableOpacity style={styles.closeButton} onPress={retakeMedia}>
-          <Ionicons name="arrow-back" size={28} color="#fff" />
-        </TouchableOpacity>
-        
-        <Text style={styles.previewTitle}>Preview</Text>
-
-        <TouchableOpacity style={styles.nextButton} onPress={proceedToDetails}>
-          <Text style={styles.nextButtonText}>Next</Text>
-          <Ionicons name="arrow-forward" size={20} color="#fff" />
-        </TouchableOpacity>
-      </SafeAreaView>
-
-      {/* Retake Button */}
-      <View style={styles.previewBottomControls}>
-        <TouchableOpacity style={styles.retakeButton} onPress={retakeMedia}>
-          <Ionicons name="refresh" size={24} color="#fff" />
-          <Text style={styles.retakeText}>Retake</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  // Render details form
-  const renderDetails = () => (
-    <SafeAreaView style={styles.detailsContainer}>
-      {/* Header */}
-      <View style={styles.detailsHeader}>
-        <TouchableOpacity onPress={() => setMode('preview')}>
-          <Ionicons name="arrow-back" size={28} color="#1F2937" />
-        </TouchableOpacity>
-        <Text style={styles.detailsTitle}>Add Details</Text>
-        <TouchableOpacity
-          style={[styles.postButton, isUploading && styles.postButtonDisabled]}
-          onPress={uploadStory}
-          disabled={isUploading}
-        >
-          {isUploading ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.postButtonText}>Post</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView style={styles.detailsContent} showsVerticalScrollIndicator={false}>
-        {/* Media Preview Thumbnail */}
-        <View style={styles.thumbnailContainer}>
-          {mediaType === 'video' ? (
-            <Video
-              source={{ uri: mediaUri! }}
-              style={styles.thumbnail}
-              resizeMode={ResizeMode.COVER}
-              shouldPlay={false}
-            />
-          ) : (
-            <Image source={{ uri: mediaUri! }} style={styles.thumbnail} />
-          )}
-          <View style={styles.thumbnailOverlay}>
-            <Ionicons 
-              name={mediaType === 'video' ? 'videocam' : 'image'} 
-              size={24} 
-              color="#fff" 
-            />
-          </View>
-        </View>
-
-        <View style={styles.inputSection}>
-          <Text style={styles.inputLabel}>Share as</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: storyKind === 'customer' }}
-              disabled={isUploading} onPress={() => setStoryKind('customer')}
-              style={[styles.suggestedTag, storyKind === 'customer' && styles.selectedTag]}>
-              <Text style={{ color: storyKind === 'customer' ? '#8A05BE' : '#374151' }}>Customer story</Text>
-            </TouchableOpacity>
-            {canPublishHighlight && <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: storyKind === 'owner_highlight' }}
-              disabled={isUploading} onPress={() => setStoryKind('owner_highlight')}
-              style={[styles.suggestedTag, storyKind === 'owner_highlight' && styles.selectedTag]}>
-              <Text style={{ color: storyKind === 'owner_highlight' ? '#8A05BE' : '#374151' }}>Restaurant highlight</Text>
-            </TouchableOpacity>}
-          </View>
-          <Text style={{ color: '#6B7280', marginTop: 10, lineHeight: 20 }}>
-            {storyKind === 'customer' ? 'Share what you see here. Location access is required; customer stories last 72 hours.' : 'Show your food, team or space. Restaurant highlights stay available until you remove them.'}
-          </Text>
-        </View>
-
-        {/* Caption Input */}
-        <View style={styles.inputSection}>
-          <Text style={styles.inputLabel}>Caption (optional)</Text>
-          <TextInput
-            style={styles.captionInput}
-            placeholder="Write a caption..."
-            placeholderTextColor="#9CA3AF"
-            value={caption}
-            onChangeText={setCaption}
-            multiline
-            maxLength={500}
-          />
-          <Text style={styles.charCount}>{caption.length}/500</Text>
-        </View>
-
-        {/* Tags Section */}
-        <View style={styles.inputSection}>
-          <Text style={styles.inputLabel}>Tags (help people discover your story)</Text>
-          
-          {/* Selected Tags */}
-          {selectedTags.length > 0 && (
-            <View style={styles.selectedTags}>
-              {selectedTags.map(tag => (
-                <TouchableOpacity
-                  key={tag}
-                  style={styles.selectedTag}
-                  onPress={() => toggleTag(tag)}
-                >
-                  <Text style={styles.selectedTagText}>#{tag}</Text>
-                  <Ionicons name="close-circle" size={16} color="#8A05BE" />
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-
-          {/* Custom Tag Input */}
-          <View style={styles.customTagContainer}>
-            <TextInput
-              style={styles.customTagInput}
-              placeholder="Add custom tag..."
-              placeholderTextColor="#9CA3AF"
-              value={customTag}
-              onChangeText={setCustomTag}
-              onSubmitEditing={addCustomTag}
-              returnKeyType="done"
-            />
-            <TouchableOpacity style={styles.addTagButton} onPress={addCustomTag}>
-              <Ionicons name="add" size={20} color="#8A05BE" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Quick Find Presets */}
-          <Text style={styles.suggestedLabel}>Quick Finds</Text>
-          <View style={styles.suggestedTags}>
-            {presets.map(preset => (
-              <TouchableOpacity
-                key={preset.id}
-                style={[
-                  styles.suggestedTag,
-                  preset.tags.some(t => selectedTags.includes(t)) && styles.suggestedTagSelected,
-                ]}
-                onPress={() => {
-                  // Add all tags from this preset
-                  preset.tags.forEach(tag => {
-                    if (!selectedTags.includes(tag)) {
-                      setSelectedTags(prev => [...prev, tag]);
-                    }
-                  });
-                }}
-              >
-                <Text style={styles.presetIcon}>{preset.icon}</Text>
-                <Text style={[
-                  styles.suggestedTagText,
-                  preset.tags.some(t => selectedTags.includes(t)) && styles.suggestedTagTextSelected,
-                ]}>
-                  {preset.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* Suggested Tags */}
-          <Text style={styles.suggestedLabel}>Suggested Tags</Text>
-          <View style={styles.suggestedTags}>
-            {SUGGESTED_TAGS.filter(t => !selectedTags.includes(t)).slice(0, 12).map(tag => (
-              <TouchableOpacity
-                key={tag}
-                style={styles.suggestedTag}
-                onPress={() => toggleTag(tag)}
-              >
-                <Text style={styles.suggestedTagText}>#{tag}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Upload Progress */}
-        {isUploading && (
-          <View style={styles.uploadProgress}>
-            <View style={styles.progressBar}>
-              <View style={[styles.progressFill, { width: `${uploadProgress}%` }]} />
-            </View>
-            <Text style={styles.progressText}>Uploading... {uploadProgress}%</Text>
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
-  );
-
-  return (
-    <View style={styles.container}>
-      {mode === 'camera' && renderCamera()}
-      {mode === 'preview' && renderPreview()}
-      {mode === 'details' && renderDetails()}
-    </View>
-  );
+  const leave = () => navigation.goBack(), note = !!problem && <Note>{copy(problem)}</Note>, of = fixedId ? 2 : 3, kicker = placeName || universeName;
+  if (done) return <StepScreen step={0} of={0} scrollKey="done"><Done title={copy('Your story is live')} detail={copy(done === 'owner_highlight' ? 'People can see it until you remove it.' : 'People can see it for 72 hours.')} button={copy('Done')} onPress={leave} /></StepScreen>;
+  if (access !== 'ok' && !media) return <StepScreen step={0} of={0} scrollKey="access" onBack={leave}><Title kicker={kicker}>{copy('Add a story')}</Title>
+    {access === 'checking' ? <Hint>{copy('Loading…')}</Hint> : access === 'signin' ? <><Hint>{copy('Sign in to post a story.')}</Hint><Main text={copy('Sign in')} onPress={() => navigation.navigate('Login', { returnTo: route.name, returnParams: route.params })} /></> : <><Note>{copy(blocked || 'We could not connect. Check your internet and try again.')}</Note><Main text={copy('Try again')} onPress={() => void check()} /></>}</StepScreen>;
+  if (camera) return <StoryCamera onTake={take} onPick={() => void pickFromPhone()} onClose={() => setCamera(false)} />;
+  if (!media) return <StepScreen step={1} of={of} scrollKey="pick" onBack={leave}>
+    <Title kicker={kicker}>{copy('Add a story')}</Title>
+    <Text style={{ color: c.text, fontSize: 17, lineHeight: 25, marginTop: -8, marginBottom: 8 }}>{copy(keep ? 'Show your food, your team or your place. It stays until you remove it.' : 'Post it while you are there. People see it for 72 hours.')}</Text>
+    {note}<Main text={copy('Take a photo or video')} onPress={() => { setProblem(''); setCamera(true); }} /><Quiet text={copy('Choose from your phone')} onPress={() => void pickFromPhone()} />
+  </StepScreen>;
+  if (!placeId) return <StepScreen step={2} of={3} scrollKey="place" onBack={() => { setProblem(''); setMedia(null); }}><Title kicker={universeName}>{copy('Which place is it?')}</Title><PlaceChoice universeId={universeId} onPick={place => { setProblem(''); setChosen(place); }} onAdd={() => navigation.navigate('Add')} /></StepScreen>;
+  return <StepScreen step={of} of={of} scrollKey="share" onBack={busy ? undefined : () => { setProblem(''); if (fixedId) setMedia(null); else setChosen(null); }}>
+    <Title kicker={fixedId ? placeName : undefined}>{copy('Ready to share?')}</Title>
+    <View style={{ height: 320, borderRadius: 22, overflow: 'hidden', backgroundColor: '#000' }}>{media.type === 'video' ? <Video source={{ uri: media.uri }} style={{ flex: 1 }} resizeMode={ResizeMode.CONTAIN} shouldPlay={!busy} isLooping useNativeControls /> : <Image source={{ uri: media.uri }} style={{ flex: 1 }} resizeMode="contain" accessibilityLabel={copy('Your photo')} />}</View>
+    {!busy && <Quiet text={copy('Change photo or video')} onPress={() => { setProblem(''); setMedia(null); }} />}
+    {!fixedId && <Row icon="location-outline" text={placeName || ''} onPress={() => { if (!busy) { setProblem(''); setChosen(null); } }} />}<View style={{ height: 8 }} />
+    <Field label={copy('Say something (optional)')} multiline maxLength={500} editable={!busy} value={caption} onChangeText={setCaption} />
+    {owner && <Toggle title={copy('Keep it on the page')} detail={copy(keep ? 'It stays until you remove it.' : 'Off: it disappears after 72 hours.')} on={keep} onChange={next => { if (!busy) setKeep(next); }} />}
+    {note}<Main text={copy(busy ? 'Posting…' : 'Post story')} disabled={busy} onPress={() => void post()} />{(busy || !keep) && <Hint center>{copy(busy ? 'Keep this screen open until it is done.' : 'We check your location to make sure you are at the place.')}</Hint>}
+  </StepScreen>;
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  
-  // Permission styles
-  permissionContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-    backgroundColor: '#17013A',
-  },
-  permissionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#fff',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  permissionText: {
-    fontSize: 14,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  permissionButton: {
-    backgroundColor: '#8A05BE',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  permissionButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  distanceText: {
-    fontSize: 12,
-    color: '#F59E0B',
-    textAlign: 'center',
-    marginBottom: 16,
-    fontWeight: '500',
-  },
+/** The person always chooses: a story must never land on a guessed place. Inside a Universe, only its own places are offered. */
+function PlaceChoice({ universeId, onPick, onAdd }: { universeId?: string; onPick: (place: Place) => void; onAdd: () => void }) {
+  const copy = useReleaseCopy(), c = useStepColors(), [text, setText] = useState(''), [list, setList] = useState<Place[]>([]), [near, setNear] = useState<Place[]>([]), [inside, setInside] = useState<string[] | null>(null), [state, setState] = useState<'' | 'none' | 'failed'>(''), [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!universeId) return; let active = true;
+    supabase.from('atlas_universe_places').select('place_id').eq('universe_id', universeId).limit(1000).then(({ data, error }) => { if (!active) return; if (error) setState('failed'); else setInside((data || []).map(row => row.place_id)); });
+    return () => { active = false; };
+  }, [universeId, attempt]);
+  useEffect(() => { let active = true; void getCurrentLocation().then(spot => spot ? findPlacesAtAddress(spot) : []).then(rows => { if (active) setNear(rows.map(toPlace)); }).catch(() => {}); return () => { active = false; }; }, []);
+  useEffect(() => {
+    const words = text.trim(); if (universeId && !inside) return; setState(''); if (words.length < 2 && !inside) { setList([]); return; }
+    let active = true; const timer = setTimeout(async () => {
+      let query = supabase.from('places').select('id, name, cover_image_url, street, city').order('name').limit(words ? 12 : 30);
+      if (inside) query = query.in('id', inside.slice(0, 200)); if (words.length >= 2) query = query.ilike('name', `%${words.replace(/[%_\\]/g, '\\$&')}%`);
+      const { data, error } = await query; if (!active) return; setList((data || []).map(toPlace)); setState(error ? 'failed' : data?.length ? '' : 'none');
+    }, words ? 350 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [text, inside, universeId, attempt]);
+  const row = (item: Place) => <TouchableOpacity key={item.id} accessibilityRole="button" onPress={() => onPick(item)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, padding: 10, borderRadius: 18, backgroundColor: c.panel, marginBottom: 9 }}>
+    <View style={{ width: 46, height: 46, borderRadius: 14, overflow: 'hidden', backgroundColor: c.tint, alignItems: 'center', justifyContent: 'center' }}>{item.cover_image_url ? <Image source={{ uri: item.cover_image_url }} style={{ width: 46, height: 46 }} /> : <Ionicons name="location-outline" size={22} color={c.link} />}</View>
+    <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 17, lineHeight: 23, fontWeight: '600' }}>{item.name}</Text>{!!item.detail && <Text style={{ color: c.muted, fontSize: 15, lineHeight: 21 }}>{item.detail}</Text>}</View></TouchableOpacity>;
+  const close = text ? [] : near.filter(item => !universeId || inside?.includes(item.id)).slice(0, 4), rest = list.filter(item => !close.some(other => other.id === item.id));
+  if (universeId && !inside && state !== 'failed') return <Hint>{copy('Loading…')}</Hint>;
+  return <><Field accessibilityLabel={copy('Search a place by name')} placeholder={copy('Search a place by name')} autoCorrect={false} returnKeyType="search" value={text} onChangeText={setText} />
+    {close.length > 0 && <><Heading>{copy('Places near you')}</Heading>{close.map(row)}</>}{rest.length > 0 && <View style={{ marginTop: close.length ? 14 : 0 }}>{rest.map(row)}</View>}
+    {state === 'failed' && <><Note>{copy('We could not load this. Check your internet and try again.')}</Note><Quiet text={copy('Try again')} onPress={() => setAttempt(attempt + 1)} /></>}
+    {state === 'none' && <><Hint>{copy(text.trim() ? 'No place found with that name.' : 'No places are listed here yet.')}</Hint>{!universeId && <Quiet text={copy('Add a place')} onPress={onAdd} />}</>}</>;
+}
 
-  // Camera styles
-  cameraContainer: {
-    flex: 1,
-  },
-  camera: {
-    flex: 1,
-  },
-  cameraTopControls: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  closeButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  placeInfo: {
-    flex: 1,
-    alignItems: 'center',
-    marginHorizontal: 16,
-  },
-  placeLabel: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.7)',
-  },
-  placeName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  flipButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  recordingIndicator: {
-    position: 'absolute',
-    top: 120,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  recordingDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#EF4444',
-    marginRight: 8,
-  },
-  recordingTime: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  cameraBottomControls: {
-    position: 'absolute',
-    bottom: 100,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 40,
-  },
-  galleryButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  recordButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 4,
-    borderColor: '#fff',
-  },
-  recordButtonActive: {
-    backgroundColor: 'rgba(239,68,68,0.3)',
-    borderColor: '#EF4444',
-  },
-  recordIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#EF4444',
-  },
-  stopIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 4,
-    backgroundColor: '#EF4444',
-  },
-  photoButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  instructions: {
-    position: 'absolute',
-    bottom: 50,
-    alignSelf: 'center',
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 13,
-  },
-
-  // Preview styles
-  previewContainer: {
-    flex: 1,
-  },
-  previewMedia: {
-    flex: 1,
-    width: '100%',
-  },
-  previewTopControls: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  previewTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  nextButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#8A05BE',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    gap: 4,
-  },
-  nextButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  previewBottomControls: {
-    position: 'absolute',
-    bottom: 50,
-    alignSelf: 'center',
-  },
-  retakeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 25,
-    gap: 8,
-  },
-  retakeText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '500',
-  },
-
-  // Details styles
-  detailsContainer: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  detailsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  detailsTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  postButton: {
-    backgroundColor: '#8A05BE',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  postButtonDisabled: {
-    backgroundColor: '#9CA3AF',
-  },
-  postButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  detailsContent: {
-    flex: 1,
-    padding: 16,
-  },
-  thumbnailContainer: {
-    width: 120,
-    height: 160,
-    borderRadius: 12,
-    overflow: 'hidden',
-    alignSelf: 'center',
-    marginBottom: 24,
-  },
-  thumbnail: {
-    width: '100%',
-    height: '100%',
-  },
-  thumbnailOverlay: {
-    position: 'absolute',
-    bottom: 8,
-    right: 8,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 12,
-    padding: 4,
-  },
-  inputSection: {
-    marginBottom: 24,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 8,
-  },
-  captionInput: {
-    backgroundColor: '#F3F4F6',
-    borderRadius: 12,
-    padding: 12,
-    fontSize: 15,
-    color: '#1F2937',
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  charCount: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    textAlign: 'right',
-    marginTop: 4,
-  },
-  selectedTags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  selectedTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 4,
-  },
-  selectedTagText: {
-    fontSize: 13,
-    color: '#8A05BE',
-    fontWeight: '500',
-  },
-  customTagContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginBottom: 16,
-  },
-  customTagInput: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: '#1F2937',
-  },
-  addTagButton: {
-    padding: 8,
-  },
-  suggestedLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#6B7280',
-    marginBottom: 8,
-    marginTop: 8,
-  },
-  suggestedTags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  suggestedTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F3F4F6',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 4,
-  },
-  suggestedTagSelected: {
-    backgroundColor: '#EFF6FF',
-  },
-  presetIcon: {
-    fontSize: 14,
-  },
-  suggestedTagText: {
-    fontSize: 13,
-    color: '#6B7280',
-  },
-  suggestedTagTextSelected: {
-    color: '#8A05BE',
-  },
-  uploadProgress: {
-    marginTop: 16,
-  },
-  progressBar: {
-    height: 4,
-    backgroundColor: '#E5E7EB',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#8A05BE',
-  },
-  progressText: {
-    fontSize: 12,
-    color: '#6B7280',
-    textAlign: 'center',
-    marginTop: 8,
-  },
+/** Full-screen camera. One round button; Photo or Video decides what it does. */
+function StoryCamera({ onTake, onPick, onClose }: { onTake: (media: Media) => void; onPick: () => void; onClose: () => void }) {
+  const copy = useReleaseCopy(), insets = useSafeAreaInsets(), camera = useRef<CameraView>(null), alive = useRef(true), asked = useRef(false);
+  const [seeing, askSeeing] = useCameraPermissions(), [hearing, askHearing] = useMicrophonePermissions(), [mode, setMode] = useState<'picture' | 'video'>('picture'), [facing, setFacing] = useState<CameraType>('back');
+  const [ready, setReady] = useState(false), [recording, setRecording] = useState(false), [taking, setTaking] = useState(false), [seconds, setSeconds] = useState(0), [problem, setProblem] = useState('');
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const allow = async (settings: boolean) => { const first = await askSeeing(), second = await askHearing(); if (settings && !(first.granted && second.granted) && !((first.granted || first.canAskAgain) && (second.granted || second.canAskAgain))) void Linking.openSettings().catch(() => {}); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!seeing || !hearing || asked.current) return; asked.current = true; if (!seeing.granted || !hearing.granted) void allow(false); }, [seeing, hearing]);
+  useEffect(() => { if (!recording) { setSeconds(0); return; } const timer = setInterval(() => setSeconds(value => value + 1), 1000); return () => clearInterval(timer); }, [recording]);
+  const stop = () => { try { camera.current?.stopRecording(); } catch (failure) { console.warn('[story stop]', failure); } };
+  useEffect(() => { if (recording && seconds >= MAX_SECONDS) stop(); }, [recording, seconds]);
+  const press = async () => {
+    if (recording) { stop(); return; } if (!camera.current || taking) return; setProblem('');
+    if (mode === 'video') {
+      setRecording(true);
+      try { const video = await camera.current.recordAsync({ maxDuration: MAX_SECONDS }); if (alive.current && video?.uri) onTake({ uri: video.uri, mime: '', type: 'video' }); }
+      catch (failure) { console.warn('[story video]', failure); if (alive.current) setProblem('The video did not record. Please try again.'); } finally { if (alive.current) setRecording(false); }
+    } else {
+      setTaking(true);
+      try { const photo = await camera.current.takePictureAsync({ quality: 0.8 }); if (alive.current && photo?.uri) onTake({ uri: photo.uri, mime: 'image/jpeg', type: 'image' }); }
+      catch (failure) { console.warn('[story photo]', failure); if (alive.current) setProblem('The photo was not taken. Please try again.'); } finally { if (alive.current) setTaking(false); }
+    }
+  };
+  if (!seeing?.granted || !hearing?.granted) return <StepScreen step={0} of={0} scrollKey="allow" onBack={onClose}><Title>{copy('Allow the camera and microphone')}</Title><Hint>{copy('Tavvy uses them only while you take a photo or video here.')}</Hint><Main text={copy('Allow')} onPress={() => void allow(true)} /><Quiet text={copy('Choose from your phone')} onPress={onPick} /></StepScreen>;
+  const round = (icon: any, label: string, action: () => void) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy(label)} onPress={action} style={s.round}><Ionicons name={icon} size={24} color="#fff" /></TouchableOpacity>;
+  return <View style={{ flex: 1, backgroundColor: '#000' }}><CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} mode={mode} onCameraReady={() => setReady(true)} />
+    <View style={[s.top, { top: insets.top + 8 }]}>{recording ? <View style={s.round0} /> : round('close', 'Close', onClose)}{recording && <Text accessibilityLiveRegion="polite" style={s.pill}>{`${seconds} / ${MAX_SECONDS}`}</Text>}{recording ? <View style={s.round0} /> : round('camera-reverse-outline', 'Turn the camera', () => setFacing(facing === 'back' ? 'front' : 'back'))}</View>
+    <View style={[s.bottom, { bottom: insets.bottom + 28 }]}>
+      {!!problem && <Text accessibilityRole="alert" style={s.pill}>{copy(problem)}</Text>}
+      {recording ? <Text style={s.pill}>{copy('Tap to stop')}</Text> : <View style={s.modes}>{([['picture', 'Photo'], ['video', 'Video']] as const).map(([value, label]) => <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: mode === value }} disabled={taking} onPress={() => setMode(value)} style={[s.mode, mode === value && { backgroundColor: '#fff' }]}><Text style={{ color: mode === value ? '#111' : '#fff', fontSize: 16, fontWeight: '600' }}>{copy(label)}</Text></TouchableOpacity>)}</View>}
+      <View style={s.controls}>{recording ? <View style={s.round0} /> : round('images-outline', 'Choose from your phone', onPick)}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy(recording ? 'Stop' : mode === 'video' ? 'Start the video' : 'Take the photo')} disabled={!ready || taking} onPress={() => void press()} style={[s.shutter, (!ready || taking) && { opacity: 0.5 }]}><View style={recording ? s.square : [s.dot, { backgroundColor: mode === 'video' ? '#EF4444' : '#fff' }]} /></TouchableOpacity><View style={s.round0} /></View>
+    </View>
+  </View>;
+}
+const s = StyleSheet.create({
+  top: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, bottom: { position: 'absolute', left: 20, right: 20, alignItems: 'center', gap: 20 }, controls: { flexDirection: 'row', alignItems: 'center', gap: 38 },
+  round: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' }, round0: { width: 50, height: 50 }, pill: { color: '#fff', fontSize: 16, lineHeight: 22, fontWeight: '600', backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 19, overflow: 'hidden', textAlign: 'center' },
+  modes: { flexDirection: 'row', borderRadius: 24, padding: 3, backgroundColor: 'rgba(0,0,0,0.5)' }, mode: { minHeight: 44, borderRadius: 22, paddingHorizontal: 22, justifyContent: 'center' },
+  shutter: { width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }, dot: { width: 62, height: 62, borderRadius: 31 }, square: { width: 30, height: 30, borderRadius: 6, backgroundColor: '#EF4444' },
 });

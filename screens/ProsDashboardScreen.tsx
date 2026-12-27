@@ -1,387 +1,58 @@
-/**
- * ProsDashboardScreen.tsx
- * Dashboard for service providers to manage their business
- * Path: screens/ProsDashboardScreen.tsx
- */
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-  ActivityIndicator,
-  RefreshControl,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+/** A pro's home: customer requests first, then the few things a pro comes here to change. Same as the website. */
+import React, { useCallback, useState } from 'react';
+import { Image, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../types/navigation';
-import { useAuth } from '../contexts/AuthContext';
-import { ProsColors } from '../constants/ProsConfig';
-import { useProDashboard, useProsSubscription, useProsLeads, useProsConversations } from '../hooks/usePros';
-import { ProsSubscriptionStatusBanner } from '../components/ProsSubscriptionBanner';
-import { useProjectRequests } from '../hooks/useProjectRequests';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import { Chip, Chips, Field, Heading, Hint, Main, Note, Quiet, Row, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
+import { useAuth } from '../contexts/AuthContext';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { supabase } from '../lib/supabaseClient';
 
-type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+const PROFILE = ['business_name', 'phone', 'email', 'location', 'description', 'trade_category', 'years_in_business'];
 export default function ProsDashboardScreen() {
-  const { t } = useTranslation();
-  const navigation = useNavigation<NavigationProp>();
-  const { user } = useAuth();
-  const { profile, loading: profileLoading, fetchProfile } = useProDashboard();
-  const { subscription, loading: subscriptionLoading, fetchSubscription } = useProsSubscription();
-  const { requests: leads, loading: leadsLoading, error: leadsError, fetchProjectRequests: fetchLeads } = useProjectRequests();
-  const { conversations, fetchConversations } = useProsConversations();
-  const [refreshing, setRefreshing] = useState(false);
-  // Calculate stats
-  const rating = profile?.averageRating || 0;
-  const newLeadsCount = leads.filter(l => l.status === 'pending').length;
-  const unreadMessagesCount = conversations.filter(c => (c as any).unreadCount > 0).length;
-  // Refresh data when screen comes into focus
-  useFocusEffect(
-    React.useCallback(() => {
-      fetchProfile();
-      fetchSubscription();
-      fetchLeads();
-      fetchConversations();
-    }, [])
-  );
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await Promise.all([fetchProfile(), fetchSubscription(), fetchLeads(), fetchConversations()]);
-    setRefreshing(false);
+  const copy = useReleaseCopy(), c = useStepColors(), navigation = useNavigation<any>(), { user } = useAuth(), locale = useTranslation().i18n.language || 'en';
+  const [provider, setProvider] = useState<any>(null), [leads, setLeads] = useState<any[]>([]), [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading'), [open, setOpen] = useState(''), [amount, setAmount] = useState(''), [detail, setDetail] = useState(''), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
+  const load = useCallback(async () => {
+    if (!user) return;
+    const { data, error } = await supabase.from('pro_providers').select('*').eq('user_id', user.id).order('created_at').limit(1).maybeSingle();
+    if (error) { console.warn('[pro]', error); setState('failed'); return; } setProvider(data);
+    if (data) { const { data: rows, error: failure } = await supabase.from('pro_request_matches').select('*, project_request:project_requests(*)').eq('pro_id', data.id).order('created_at', { ascending: false }); if (failure) { console.warn('[pro requests]', failure); setState('failed'); return; } setLeads(rows || []); }
+    setState('ready');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const show = (lead: any) => { setProblem(''); setOpen(open === lead.id ? '' : lead.id); setAmount(lead.quote_amount_cents ? String(lead.quote_amount_cents / 100) : ''); setDetail(lead.quote_description || ''); };
+  const cents = Math.round(Number(amount.replace(',', '.')) * 100), good = Number.isSafeInteger(cents) && cents > 0 && cents <= 2147483647 && !!detail.trim();
+  const quote = async (id: string) => {
+    if (busy || !provider || !good) return; setBusy(true); setProblem(''); const now = new Date().toISOString();
+    const change = { pro_status: 'quoted', quote_amount_cents: cents, quote_description: detail.trim(), pro_responded_at: now, updated_at: now, quote_valid_until: new Date(Date.now() + 7 * 86400000).toISOString() };
+    const { error } = await supabase.from('pro_request_matches').update(change).eq('id', id).eq('pro_id', provider.id).select('id').single();
+    setBusy(false); if (error) { console.warn('[pro quote]', error); setProblem('Your quote was not sent. Please try again.'); return; }
+    setLeads(list => list.map(lead => lead.id === id ? { ...lead, ...change } : lead)); setOpen('');
   };
-  if (!user) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.emptyState}>
-          <Ionicons name="lock-closed-outline" size={64} color={ProsColors.textMuted} />
-          <Text style={styles.emptyTitle}>Sign in Required</Text>
-          <Text style={styles.emptySubtitle}>Please sign in to access your Pro dashboard</Text>
-          <TouchableOpacity
-            style={styles.signInButton}
-            onPress={() => navigation.navigate('Login', { returnTo: 'ProsDashboard' })}
-          >
-            <Text style={styles.signInButtonText}>Sign In</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
-  if (profileLoading && !profile) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={ProsColors.primary} />
-          <Text style={styles.loadingText}>Loading your dashboard...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-  if (!profile) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.emptyState}>
-          <Ionicons name="construct-outline" size={64} color={ProsColors.textMuted} />
-          <Text style={styles.emptyTitle}>Become a Pro</Text>
-          <Text style={styles.emptySubtitle}>
-            Register as a service provider to access your dashboard
-          </Text>
-          <TouchableOpacity
-            style={styles.signInButton}
-            onPress={() => navigation.navigate('ProsRegistration')}
-          >
-            <Text style={styles.signInButtonText}>Register Now</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
-  return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ProsColors.primary} />
-        }
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Pro Dashboard</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Settings')}>
-            <Ionicons name="settings-outline" size={24} color={ProsColors.text} />
-          </TouchableOpacity>
-        </View>
-        {/* Profile Card */}
-        <TouchableOpacity
-          style={styles.profileCard}
-          onPress={() => navigation.navigate('ProsManageProfile' as any)}
-        >
-          <View style={styles.profileHeader}>
-            {(profile.profilePhotoUrl) ? (
-              <Image source={{ uri: profile.profilePhotoUrl }} style={styles.profileLogo} />
-            ) : (
-              <View style={styles.profileLogoPlaceholder}>
-                <Ionicons name="business" size={28} color={ProsColors.textMuted} />
-              </View>
-            )}
-            <View style={styles.profileInfo}>
-              <View style={styles.profileNameRow}>
-                <Text style={styles.profileName}>{profile.businessName}</Text>
-                {profile.isVerified && (
-                  <Ionicons name="checkmark-circle" size={18} color={ProsColors.primary} />
-                )}
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={ProsColors.textMuted} />
-          </View>
-        </TouchableOpacity>
-        {/* Subscription Status */}
-        <ProsSubscriptionStatusBanner
-          tier={subscription?.tier || null}
-          status={subscription?.status === 'cancelled' ? 'expired' : (subscription?.status as any) || null}
-          expiresAt={subscription?.endDate}
-          onUpgrade={() => navigation.navigate('ProsPaywall' as any)}
-        />
-        {leadsError && <Text accessibilityRole="alert" style={{ color: '#DC2626', padding: 16 }}>Unable to load leads: {leadsError}</Text>}
-        {/* Stats Grid */}
-        <View style={styles.statsGrid}>
-          <TouchableOpacity
-            style={styles.statCard}
-            onPress={() => navigation.navigate('ProsLeads')}
-          >
-            <View style={[styles.statIcon, { backgroundColor: `${ProsColors.primary}15` }]}>
-              <Ionicons name="document-text" size={24} color={ProsColors.primary} />
-            </View>
-            <Text style={styles.statValue}>{leadsError ? '—' : newLeadsCount}</Text>
-            <Text style={styles.statLabel}>New Leads</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.statCard}
-            onPress={() => navigation.navigate('ProsMessages', {})}
-          >
-            <View style={[styles.statIcon, { backgroundColor: `${ProsColors.secondary}15` }]}>
-              <Ionicons name="chatbubbles" size={24} color={ProsColors.secondary} />
-            </View>
-            <Text style={styles.statValue}>{unreadMessagesCount}</Text>
-            <Text style={styles.statLabel}>Unread Messages</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Quick Actions */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.quickActions}>
-            <TouchableOpacity
-              style={styles.quickAction}
-              onPress={() => navigation.navigate('TimeClock')}
-            >
-              <Ionicons name="time-outline" size={22} color={ProsColors.primary} />
-              <Text style={styles.quickActionText}>Time Clock</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.quickAction}
-              onPress={() => navigation.navigate('MyTimesheet')}
-            >
-              <Ionicons name="receipt-outline" size={22} color={ProsColors.primary} />
-              <Text style={styles.quickActionText}>My Hours</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.quickAction}
-              onPress={() => navigation.navigate('ProsManageProfile' as any)}
-            >
-              <Ionicons name="person-outline" size={22} color={ProsColors.primary} />
-              <Text style={styles.quickActionText}>Edit Profile</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.quickAction}
-              onPress={() => navigation.navigate('ProsManageProfile' as any)}
-            >
-              <Ionicons name="construct-outline" size={22} color={ProsColors.primary} />
-              <Text style={styles.quickActionText}>Services</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+  const date = (value: string) => new Date(value).toLocaleDateString(locale, { month: 'short', day: 'numeric' }), money = (value: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: value % 100 ? 2 : 0 }).format(value / 100), back = () => navigation.goBack();
+  if (!user) return <StepScreen step={0} of={0} onBack={back}><Title>{copy('Your business')}</Title><Main text={copy('Sign in')} onPress={() => navigation.navigate('Login', { returnTo: 'ProsDashboard' })} /></StepScreen>;
+  if (state === 'loading' && !provider) return <StepScreen step={0} of={0} onBack={back}><Hint>{copy('Loading…')}</Hint></StepScreen>;
+  if (!provider) return <StepScreen step={0} of={0} onBack={back}>{state === 'failed' ? <><Note>{copy('Your business could not load.')}</Note><Main text={copy('Try again')} onPress={() => { setState('loading'); void load(); }} /></> : <><Title>{copy('Add your business')}</Title><Text style={{ color: c.text, fontSize: 17, lineHeight: 25, marginTop: -8 }}>{copy('Customers can find you, see your work and write to you.')}</Text><Main text={copy('Continue')} onPress={() => navigation.navigate('ProsRegistration')} /></>}</StepScreen>;
+  const missing = PROFILE.filter(key => !String(provider[key] ?? '').trim()).length, status = String(provider.subscription_status || ''), active = status === 'active' || status === 'trialing';
+  const text = { color: c.text, fontSize: 16, lineHeight: 24 }, muted = { color: c.muted, fontSize: 15, lineHeight: 21 };
+  return <StepScreen step={0} of={0} onBack={back}><Title>{provider.business_name || copy('Your business')}</Title>
+    {missing > 0 && <Row text={`${copy('Finish your profile')} · ${PROFILE.length - missing} / ${PROFILE.length}`} onPress={() => navigation.navigate('ProsManageProfile')} />}
+    <Heading>{copy('Customer requests')}</Heading>
+    {state === 'failed' && <><Note>{copy('Requests could not load.')}</Note><Quiet text={copy('Try again')} onPress={() => void load()} /></>}
+    {state === 'ready' && !leads.length && <View style={{ backgroundColor: c.panel, borderRadius: 18, padding: 18 }}><Text style={[text, { fontSize: 17, fontWeight: '700' }]}>{copy('No requests yet')}</Text><Text style={muted}>{copy('They will show up here. A complete profile helps customers choose you.')}</Text></View>}
+    {leads.map(lead => { const job = lead.project_request || {}, on = open === lead.id, sent = lead.pro_status === 'quoted', answers = Object.entries(job.dynamic_answers || {}).filter(([question, answer]) => !/^[0-9a-f-]{36}$/i.test(question) && answer != null && String(answer));
+      return <View key={lead.id} style={{ backgroundColor: c.panel, borderRadius: 18, padding: 16, marginBottom: 9 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => show(lead)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><Text style={[text, { fontSize: 17, fontWeight: '700' }]}>{job.customer_name || copy('Customer')}</Text>{!on && !!job.description && <Text numberOfLines={2} style={text}>{job.description}</Text>}<Text style={muted}>{[[job.city, job.state].filter(Boolean).join(', '), lead.created_at && date(lead.created_at)].filter(Boolean).join(' · ')}</Text></View>{sent ? <Text style={{ color: c.link, fontSize: 15, fontWeight: '600', maxWidth: 110, textAlign: 'right' }}>{copy('Quote sent')}{lead.quote_amount_cents ? `\n${money(lead.quote_amount_cents)}` : ''}</Text> : <Ionicons name={on ? 'chevron-up' : 'chevron-forward'} size={18} color={c.muted} />}</TouchableOpacity>
+        {on && <View style={{ marginTop: 12 }}>{!!job.description && <Text style={text}>{job.description}</Text>}
+          {answers.map(([question, answer]) => <View key={question} style={{ marginTop: 10 }}><Text style={muted}>{question}</Text><Text style={text}>{Array.isArray(answer) ? answer.join(', ') : String(answer)}</Text></View>)}
+          {!!job.photos?.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 14 }}>{job.photos.map((photo: string) => <Image key={photo} source={{ uri: photo }} style={{ width: 130, height: 130, borderRadius: 16 }} />)}</ScrollView>}
+          <View style={{ height: 18 }} /><Field style={{ backgroundColor: c.soft }} label={copy('Your price in dollars')} keyboardType="decimal-pad" value={amount} onChangeText={setAmount} /><Field style={{ backgroundColor: c.soft }} label={copy('What is included?')} multiline maxLength={2000} value={detail} onChangeText={setDetail} />
+          {!!problem && <Note>{copy(problem)}</Note>}<Main text={copy(busy ? 'Sending…' : 'Send a quote')} disabled={busy || !good} onPress={() => void quote(lead.id)} /><Quiet text={copy('Send a message')} onPress={() => navigation.navigate('ProsMessages', { leadId: job.id, customerName: job.customer_name })} /></View>}
+      </View>; })}
+    <Heading>{copy('Your business')}</Heading><Row text={copy('Edit your business')} onPress={() => navigation.navigate('ProsManageProfile')} /><Row text={copy('Messages')} onPress={() => navigation.navigate('ProsMessages', {})} /><Row text={copy('Get help')} onPress={() => void Linking.openURL('mailto:support@tavvy.com').catch(() => setProblem('Write to support@tavvy.com'))} />
+    <Heading>{copy('Work hours')}</Heading><Chips><Chip text={copy('Time clock')} onPress={() => navigation.navigate('TimeClock')} /><Chip text={copy('My hours')} onPress={() => navigation.navigate('MyTimesheet')} /></Chips>
+    <Heading>{copy('Your plan')}</Heading>{active || status === 'past_due' ? <View style={{ backgroundColor: c.panel, borderRadius: 18, padding: 18, flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[text, { fontSize: 17 }]}>{copy(status === 'active' ? 'Active' : status === 'trialing' ? 'Trial' : 'Payment due')}</Text>{!!provider.subscription_expires_at && <Text style={muted}>{date(provider.subscription_expires_at)}</Text>}</View> : <Row text={copy('See the Pro plan')} onPress={() => navigation.navigate('ProsPaywall')} />}
+  </StepScreen>;
 }
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: ProsColors.background,
-  },
-  scrollContent: {
-    padding: 16,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 16,
-    color: ProsColors.textSecondary,
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  emptyTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: ProsColors.text,
-    marginTop: 16,
-  },
-  emptySubtitle: {
-    fontSize: 16,
-    color: ProsColors.textSecondary,
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 24,
-  },
-  signInButton: {
-    backgroundColor: ProsColors.primary,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  signInButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: ProsColors.text,
-  },
-  profileCard: {
-    backgroundColor: ProsColors.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-  },
-  profileHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  profileLogo: {
-    width: 56,
-    height: 56,
-    borderRadius: 12,
-  },
-  profileLogoPlaceholder: {
-    width: 56,
-    height: 56,
-    borderRadius: 12,
-    backgroundColor: ProsColors.surfaceElevated,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profileInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  profileNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  profileName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: ProsColors.text,
-  },
-  profileRating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-    gap: 4,
-  },
-  ratingText: {
-    fontSize: 14,
-    color: ProsColors.textSecondary,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 24,
-  },
-  statCard: {
-    width: '47%',
-    backgroundColor: ProsColors.surface,
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-  },
-  statIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: ProsColors.text,
-  },
-  statLabel: {
-    fontSize: 14,
-    color: ProsColors.textSecondary,
-    marginTop: 4,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: ProsColors.text,
-    marginBottom: 12,
-  },
-  quickActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  quickAction: {
-    width: '47%',
-    backgroundColor: ProsColors.surface,
-    borderRadius: 12,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  quickActionText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: ProsColors.text,
-  },
-  activityCard: {
-    backgroundColor: ProsColors.surface,
-    borderRadius: 16,
-    padding: 24,
-    alignItems: 'center',
-  },
-  activityEmpty: {
-    fontSize: 14,
-    color: ProsColors.textMuted,
-  },
-});

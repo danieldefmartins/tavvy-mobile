@@ -1,80 +1,56 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, ActivityIndicator, Share } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, ParamListBase } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useThemeContext } from '../contexts/ThemeContext';
+/** One city: what it is like, the places in it, and its photos. */
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, ScrollView, Share, Text, View } from 'react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import PlaceRow from '../components/PlaceRow';
+import { Chip, Chips, Field, Heading, Hint, Main, Note, Quiet, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
+import { useCatalogCopy } from '../hooks/useCatalogCopy';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { categoryName } from '../lib/categoryName';
+import { cityPhotos, CityRecord, loadCity, loadCityPlaces } from '../lib/cities';
+import { getCoverImageUrl, getThumbnailUrl } from '../lib/imageUtils';
 import { supabase } from '../lib/supabaseClient';
-import { CityRecord, cityPhotos, loadCity, loadCityPlaces } from '../lib/cities';
 
+type Tab = 'About' | 'Places' | 'Photos';
+const firstPhoto = (place: any): string => { const photo = place.cover_image_url || (Array.isArray(place.photos) ? place.photos[0] : ''), url = typeof photo === 'string' ? photo : photo?.url; return typeof url === 'string' ? url : ''; };
 export default function CityDetailsScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
-  const { params } = useRoute();
-  const cityId = (params as { cityId?: string } | undefined)?.cityId;
-  const { theme } = useThemeContext();
-  const [city, setCity] = useState<CityRecord | null>(null);
-  const [places, setPlaces] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [placesError, setPlacesError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  const [tab, setTab] = useState('Info');
+  const navigation = useNavigation<any>(), copy = useReleaseCopy(), word = useCatalogCopy(), c = useStepColors(), locale = useTranslation().i18n.language || 'en', params = useRoute<any>().params as { cityId?: string; cityName?: string } | undefined, id = params?.cityId;
+  const [city, setCity] = useState<CityRecord | null>(null), [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'), [places, setPlaces] = useState<any[] | null>(null), [placesFailed, setPlacesFailed] = useState(false), [retry, setRetry] = useState(0), [placesRetry, setPlacesRetry] = useState(0);
+  const [tab, setTab] = useState<Tab>('About'), [text, setText] = useState(''), [kind, setKind] = useState(''), [shown, setShown] = useState(20), [notShared, setNotShared] = useState(false);
   useEffect(() => {
-    let current = true;
-    setLoading(true); setCity(null); setPlaces([]); setError(''); setPlacesError('');
-    (async () => {
-      try {
-        const record = cityId ? await loadCity(supabase, cityId) : null;
-        if (!current) return;
-        setCity(record);
-        if (record) {
-          try {
-            const rows = await loadCityPlaces(supabase, record);
-            if (current) setPlaces(rows);
-          } catch { if (current) setPlacesError('Places could not be loaded. Please retry.'); }
-        }
-      } catch { if (current) setError('City could not be loaded. Please retry.'); }
-      finally { if (current) setLoading(false); }
-    })();
-    return () => { current = false; };
-  }, [cityId, attempt]);
-  const retry = () => setAttempt(value => value + 1);
-  const text = { color: theme.text };
-  const secondary = { color: theme.textSecondary };
-  const photos = city ? cityPhotos(city) : [];
-  return <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-    <View style={styles.header}>
-      <TouchableOpacity accessibilityLabel="Back" onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={26} color={theme.text} /></TouchableOpacity>
-      <Text style={[styles.title, text]}>{city?.name || 'City'}</Text>
-      {city && <TouchableOpacity accessibilityLabel="Share city" onPress={() => { Share.share({ message: `Explore ${city.name} on Tavvy: https://tavvy.com/app/city/${city.slug || city.id}` }).catch(() => setError('Unable to share this city.')); }}><Ionicons name="share-outline" size={24} color={theme.text} /></TouchableOpacity>}
-    </View>
-    {loading ? <ActivityIndicator size="large" color={theme.primary} /> : !city ? <View style={styles.section}>
-      <Text style={text}>{error || 'City not found'}</Text>
-      {error ? <TouchableOpacity onPress={retry}><Text style={text}>Retry</Text></TouchableOpacity> : null}
-    </View> : <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-      {city.cover_image_url ? <Image source={{ uri: city.cover_image_url }} style={styles.hero} /> : null}
-      <View style={styles.section}>
-        <Text style={secondary}>{[city.state || city.region, city.country].filter(Boolean).join(', ')}</Text>
-        <Text style={secondary}>{city.population != null ? `${city.population.toLocaleString()} residents · ` : ''}{placesError ? 'Place count unavailable' : `${places.length} listed places`}{` · ${photos.length} photos`}</Text>
-        {error ? <Text style={secondary}>{error}</Text> : null}
-      </View>
-      <View style={styles.tabs}>{['Info', 'Places', 'Photos', 'Reviews'].map(label => <TouchableOpacity key={label} onPress={() => setTab(label)}><Text style={[styles.tab, { color: tab === label ? theme.primary : theme.textSecondary }]}>{label}</Text></TouchableOpacity>)}</View>
-      <View style={styles.section}>
-        {tab === 'Info' && <>
-          {[['About', city.description], ['Culture', city.culture], ['History', city.history], ['Best time to visit', city.best_time_to_visit], ['Weather', city.weather_summary], ['Time zone', city.timezone]].map(([label, value]) => value ? <View key={label} style={{ marginBottom: 20 }}><Text style={[styles.title, text]}>{label}</Text><Text style={[styles.body, secondary]}>{value}</Text></View> : null)}
-          {!city.description && !city.culture && !city.history && <Text style={secondary}>No city overview has been published yet.</Text>}
-        </>}
-        {tab === 'Places' && (placesError ? <TouchableOpacity onPress={retry}><Text style={text}>{placesError} Tap to retry.</Text></TouchableOpacity> : places.length ? places.map(place => <TouchableOpacity key={place.id} style={[styles.place, { backgroundColor: theme.surface }]} onPress={() => navigation.navigate('PlaceDetails', { placeId: place.id })}><Text style={[styles.title, text]}>{place.name}</Text><Text style={secondary}>{[place.tavvy_category, place.street].filter(Boolean).join(' · ')}</Text></TouchableOpacity>) : <Text style={secondary}>No published places found for this city.</Text>)}
-        {tab === 'Photos' && (photos.length ? photos.map(url => <Image key={url} source={{ uri: url }} style={styles.photo} />) : <Text style={secondary}>No city photos have been published yet.</Text>)}
-        {tab === 'Reviews' && <Text style={[styles.body, secondary]}>City reviews are not available yet. Open a place in this city to see its community signals or share your experience.</Text>}
-      </View>
-    </ScrollView>}
-  </SafeAreaView>;
+    let active = true; setState('loading'); setCity(null); setText(''); setKind(''); setTab('About');
+    (id ? loadCity(supabase, id) : Promise.resolve(null)).then(record => { if (!active) return; setCity(record); if (record && !record.description && !record.culture && !record.history) setTab('Places'); setState('ready'); }).catch(() => { if (active) setState('error'); });
+    return () => { active = false; };
+  }, [id, retry]);
+  useEffect(() => {
+    let active = true; setPlaces(null); setPlacesFailed(false); if (!city) return;
+    loadCityPlaces(supabase, city).then(rows => { if (active) setPlaces(rows); }).catch(() => { if (active) setPlacesFailed(true); });
+    return () => { active = false; };
+  }, [city, placesRetry]);
+  // The kinds this city really has, most common first.
+  const kinds = useMemo(() => { const count = new Map<string, number>(); for (const place of places || []) if (place.tavvy_category) count.set(place.tavvy_category, (count.get(place.tavvy_category) || 0) + 1); return [...count].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name]) => name); }, [places]);
+  const query = text.trim().toLowerCase(), visible = useMemo(() => (places || []).filter(place => (!kind || place.tavvy_category === kind) && (!query || `${place.name} ${place.street || ''}`.toLowerCase().includes(query))), [places, kind, query]);
+  const back = () => navigation.goBack(), problem = (again: () => void) => <><Note>{copy('We could not load this. Check your internet and try again.')}</Note><Quiet text={copy('Try again')} onPress={again} /></>;
+  if (state !== 'ready') return <StepScreen step={0} of={0} onBack={back}>{!!params?.cityName && <Title>{params.cityName}</Title>}{state === 'loading' ? <Hint>{copy('Loading…')}</Hint> : problem(() => setRetry(value => value + 1))}</StepScreen>;
+  if (!city) return <StepScreen step={0} of={0} onBack={back}><Title>{copy('This city is no longer listed')}</Title><Main text={copy('See other cities')} onPress={() => navigation.navigate('CitiesBrowse')} /></StepScreen>;
+  const photos = cityPhotos(city), tabs: Tab[] = photos.length > 1 ? ['About', 'Places', 'Photos'] : ['About', 'Places'];
+  const about = ([['What it is like', city.culture], ['History', city.history], ['Best time to visit', city.best_time_to_visit], ['Weather', city.weather_summary], ['Time zone', city.timezone]] as const).filter(([, value]) => !!value);
+  const share = () => { setNotShared(false); Share.share({ message: `${city.name}\nhttps://tavvy.com/app/city/${city.slug || city.id}` }).catch(() => setNotShared(true)); }, body = { color: c.text, fontSize: 17, lineHeight: 26 };
+  return <StepScreen step={0} of={0} onBack={back}>
+    {!!photos.length && <Image source={{ uri: getCoverImageUrl(photos[0]) }} style={{ width: '100%', height: 220, borderRadius: 22, marginBottom: 20 }} />}
+    <Title kicker={[...new Set([city.state || city.region, city.country].filter(Boolean))].join(', ')}>{city.name}</Title>
+    <Chips>{tabs.map(name => <Chip key={name} text={copy(name)} on={tab === name} onPress={() => setTab(name)} />)}<Chip text={copy('Share')} onPress={share} /></Chips>{notShared && <Note>{copy('The link could not be shared. Please try again.')}</Note>}
+    <View style={{ height: 20 }} />
+    {tab === 'About' && <>{!!city.description && <Text style={body}>{city.description}</Text>}{city.population != null && <Text style={[body, { marginTop: city.description ? 12 : 0 }]}>{copy('{{count}} people live here').replace('{{count}}', city.population.toLocaleString(locale))}</Text>}
+      {about.map(([label, value]) => <View key={label}><Heading>{copy(label)}</Heading><Text style={body}>{value}</Text></View>)}
+      {!city.description && !about.length && <Note>{copy('We have not written about this city yet. You can still look at its places.')}</Note>}
+      <Main text={copy('See places here')} onPress={() => setTab('Places')} /></>}
+    {tab === 'Places' && (placesFailed ? problem(() => setPlacesRetry(value => value + 1)) : !places ? <Hint>{copy('Loading…')}</Hint> : !places.length ? <Note>{copy('No places in this city yet.')}</Note> : <>
+      {places.length > 6 && <Field accessibilityLabel={copy('Search')} placeholder={copy('Search')} value={text} onChangeText={value => { setText(value); setShown(20); }} returnKeyType="search" />}
+      {kinds.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, marginBottom: 18, flexGrow: 0 }} contentContainerStyle={{ gap: 9, paddingHorizontal: 20 }}>{kinds.map(name => <Chip key={name} text={word(categoryName(name))} on={kind === name} onPress={() => { setKind(kind === name ? '' : name); setShown(20); }} />)}</ScrollView>}
+      {visible.slice(0, shown).map(place => <PlaceRow key={place.id} name={place.name} photo={getThumbnailUrl(firstPhoto(place))} line={[!!place.tavvy_category && word(categoryName(place.tavvy_category)), place.street].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('PlaceDetails', { placeId: place.id })} />)}
+      {!visible.length && <Note>{copy('Nothing matches that. Try another word.')}</Note>}{visible.length > shown && <Quiet text={copy('Show more')} onPress={() => setShown(shown + 20)} />}</>)}
+    {tab === 'Photos' && photos.slice(1).map(url => <Image key={url} source={{ uri: getCoverImageUrl(url) }} style={{ width: '100%', height: 230, borderRadius: 20, marginBottom: 12 }} />)}
+  </StepScreen>;
 }
-const styles = StyleSheet.create({
-  container: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, gap: 12 },
-  title: { fontSize: 18, fontWeight: '700' }, body: { fontSize: 15, lineHeight: 23, marginTop: 8 }, hero: { width: '100%', height: 240 },
-  section: { padding: 20, gap: 8 }, tabs: { flexDirection: 'row', justifyContent: 'space-around' }, tab: { padding: 12, fontWeight: '600' },
-  place: { padding: 16, borderRadius: 12, marginBottom: 8 }, photo: { width: '100%', height: 230, marginBottom: 12, borderRadius: 12 },
-});

@@ -1,53 +1,22 @@
+/** eCard Pro: what it adds, two prices, one button. iPhone purchases go through Apple. */
+import React, { useEffect, useState } from 'react';
+import { Alert, Image, Linking, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { designPicture } from '../../components/ecard/wizard/TemplateGallery';
+import { Main, Note, Quiet, StepScreen, Title, useStepColors } from '../../components/steps/StepScreen';
+import { TEMPLATES } from '../../config/eCardTemplates';
+import { useAuth } from '../../contexts/AuthContext';
 import { useReleaseCopy } from '../../hooks/useReleaseCopy';
 import { fetchMyECardEntitlement } from '../../lib/ecardEntitlement';
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StatusBar,
-  Dimensions,
-  Alert,
-  ActivityIndicator,
-  Linking,
-  Platform,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { supabase } from '../../lib/supabaseClient';
-import { useAuth } from '../../contexts/AuthContext';
-import { useTranslation } from 'react-i18next';
 import { ECARD_PRO_ANNUAL, ECARD_PRO_MONTHLY, IAP_ENABLED } from '../../lib/iapConfig';
+import { supabase } from '../../lib/supabaseClient';
 
-const { width } = Dimensions.get('window');
-
-const FEATURES = [
-  { icon: 'color-palette', title: "Premium designs", description: "Choose from premium layouts and color palettes." },
-  { icon: 'images', title: "Photo galleries", description: "Show multiple photos on your card." },
-  { icon: 'videocam', title: "Embedded videos", description: "Add playable videos to your card." },
-  { icon: 'document-text', title: "Contact forms", description: "Let visitors send an inquiry from your card." },
-  { icon: 'shield-checkmark', title: "Professional credentials", description: "Display your professional credentials." },
-];
-
-interface Props {
-  navigation: any;
-  route: any;
-}
-
-export default function ECardPremiumUpsellScreen({ navigation, route }: Props) {
-  const { t } = useTranslation();
-  const copy = useReleaseCopy();
-  const { feature, themeName } = route.params || {};
-  const { user, refreshProfile } = useAuth();
-  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly'>('yearly');
-  const [isLoading, setIsLoading] = useState(false);
-  const [isRestoring, setIsRestoring] = useState(false);
-  const [applePrices, setApplePrices] = useState<Record<string, string>>({});
-  const [applePriceError, setApplePriceError] = useState(false);
-
+const EXTRAS = ['Pro designs', 'Photo galleries', 'Embedded videos', 'Contact forms', 'Professional credentials'];
+const PRO_DESIGNS = TEMPLATES.filter(template => template.isPremium && !template.id.startsWith('civic')).slice(0, 8);
+export default function ECardPremiumUpsellScreen({ navigation }: any) {
+  const { t, i18n } = useTranslation(), copy = useReleaseCopy(), c = useStepColors(), { user, refreshProfile } = useAuth(), ios = Platform.OS === 'ios';
+  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly'>('yearly'), [isLoading, setIsLoading] = useState(false), [checking, setChecking] = useState(false), [note, setNote] = useState(''), [applePrices, setApplePrices] = useState<Record<string, string>>({}), [applePriceError, setApplePriceError] = useState(false);
   useEffect(() => {
     if (Platform.OS !== 'ios' || !IAP_ENABLED) return;
     let active = true;
@@ -70,7 +39,7 @@ export default function ECardPremiumUpsellScreen({ navigation, route }: Props) {
             [{ text: t('common.ok', { defaultValue: 'OK' }), onPress: () => navigation.goBack() }],
           );
         } else if (result.type === 'error' && !result.cancelled) {
-          Alert.alert(copy('Purchase Error'), result.message);
+          setNote(result.message);
         }
       });
       try {
@@ -83,540 +52,40 @@ export default function ECardPremiumUpsellScreen({ navigation, route }: Props) {
     return () => { active = false; unsubscribe?.(); };
   }, []);
 
-  const selectedAppleProduct = selectedPlan === 'yearly' ? ECARD_PRO_ANNUAL : ECARD_PRO_MONTHLY;
-  const applePriceReady = Boolean(applePrices[selectedAppleProduct]);
-  const iosPurchaseDisabled = Platform.OS === 'ios' && (!IAP_ENABLED || !applePriceReady);
-
-  const handleSubscribe = async () => {
-    if (!user) {
-      Alert.alert('Sign In Required', 'Please sign in to subscribe to Pro.');
+  const product = selectedPlan === 'yearly' ? ECARD_PRO_ANNUAL : ECARD_PRO_MONTHLY, priced = !ios || (IAP_ENABLED && !!applePrices[product]);
+  const money = (value: number) => new Intl.NumberFormat(i18n.language || 'en', { style: 'currency', currency: 'USD' }).format(value), signIn = () => navigation.navigate('Login', { returnTo: 'ECardPremiumUpsell' });
+  const price = (id: 'yearly' | 'monthly') => ios ? applePrices[id === 'yearly' ? ECARD_PRO_ANNUAL : ECARD_PRO_MONTHLY] || '' : money(id === 'yearly' ? 39.99 : 4.99);
+  const pay = async () => {
+    if (isLoading) return; if (!user) { signIn(); return; } setNote(''); setIsLoading(true);
+    if (ios) {
+      // Apple Guideline 3.1.1: on iPhone this has to go through StoreKit. The result arrives in subscribeToPurchaseResults above, which clears isLoading.
+      const { purchaseIapSubscription, isUserCancelled } = await import('../../lib/iap');
+      try { await purchaseIapSubscription(product, user.id); } catch (error) { setIsLoading(false); if (!isUserCancelled(error)) { console.warn('[eCard Pro]', error); setNote('Checkout could not open. Nothing was charged. Please try again.'); } }
       return;
     }
-
-    if (Platform.OS === 'ios') {
-      if (!IAP_ENABLED) {
-        Alert.alert('Not available yet', 'Purchases through Apple are not available in this version yet.');
-        return;
-      }
-      if (!applePriceReady) {
-        Alert.alert('Prices unavailable', 'Could not load Apple subscription prices. Please try again later.');
-        return;
-      }
-      setIsLoading(true);
-      try {
-        const { purchaseIapSubscription } = await import('../../lib/iap');
-        await purchaseIapSubscription(selectedAppleProduct, user.id);
-        // Outcome arrives through subscribeToPurchaseResults (above), which clears isLoading.
-      } catch (error) {
-        setIsLoading(false);
-        const { isUserCancelled } = await import('../../lib/iap');
-        if (!isUserCancelled(error)) {
-          console.error('Apple purchase error:', error);
-          Alert.alert(copy('Purchase Error'), copy('Could not start your purchase. Please try again.'));
-        }
-      }
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
-      // Call the Edge Function to create a Stripe checkout session
-      const { data, error } = await supabase.functions.invoke('ecard-stripe-create-checkout', {
-        body: { plan_type: selectedPlan === 'yearly' ? 'annual' : 'monthly' },
-      });
-
-      if (error) {
-        throw new Error(error.message || 'Failed to create checkout session');
-      }
-
-      if (data?.url) {
-        // Open Stripe Checkout in browser
-        const supported = await Linking.canOpenURL(data.url);
-        if (supported) {
-          await Linking.openURL(data.url);
-          
-          // Show success message after returning from checkout
-          Alert.alert(
-            'Complete Your Purchase',
-            'You\'ll be redirected to complete your subscription. After payment, return to the app and your Pro features will be activated.',
-            [{ text: 'OK' }]
-          );
-        } else {
-          throw new Error('Cannot open checkout URL');
-        }
-      } else {
-        throw new Error('No checkout URL returned');
-      }
-    } catch (error: any) {
-      console.error('Subscription error:', error);
-      Alert.alert(
-        'Subscription Error',
-        error.message || 'Failed to start subscription. Please try again.',
-        [{ text: 'OK' }]
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    try { const { data, error } = await supabase.functions.invoke('ecard-stripe-create-checkout', { body: { plan_type: selectedPlan === 'yearly' ? 'annual' : 'monthly' } }); if (error || !data?.url) throw error || new Error('No checkout address'); await Linking.openURL(data.url); }
+    catch (error) { console.warn('[eCard Pro]', error); setNote('Checkout could not open. Nothing was charged. Please try again.'); } finally { setIsLoading(false); }
   };
-
-  const handleRestore = async () => {
-    if (!user) {
-      Alert.alert('Sign In Required', 'Please sign in to restore purchases.');
-      return;
-    }
-
-    setIsRestoring(true);
-
+  const restore = async () => {
+    if (checking) return; if (!user) { signIn(); return; } setChecking(true); setNote('');
     try {
-      let restoreProblem: string | null = null;
-      if (Platform.OS === 'ios' && IAP_ENABLED) {
-        const { restorePurchases } = await import('../../lib/iap');
-        const outcome = await restorePurchases();
-        if (outcome.failed > 0) restoreProblem = outcome.messages[0] ?? copy('Could not restore purchases. Please try again.');
-      }
-      const entitlement = await fetchMyECardEntitlement();
-      if (entitlement.is_pro) void refreshProfile();
-      Alert.alert(
-        restoreProblem ? copy('Restore Purchases') : entitlement.is_pro ? copy('Pro access active') : copy('Plan not active'),
-        restoreProblem ?? (entitlement.is_pro
-          ? copy('Your verified Pro access is available. Reopen your card to refresh its features.')
-          : copy(Platform.OS === 'ios' && IAP_ENABLED ? 'No previous purchases were found for this Apple ID.' : 'If you just checked out, wait a moment and try again.')),
-      );
-    } catch (error: any) {
-      console.error('Restore error:', error);
-      Alert.alert(
-        'Restore Error',
-        'Failed to restore purchases. Please try again or contact support.',
-        [{ text: 'OK' }]
-      );
-    } finally {
-      setIsRestoring(false);
-    }
+      let trouble = ''; if (ios && IAP_ENABLED) { const { restorePurchases } = await import('../../lib/iap'), outcome = await restorePurchases(); if (outcome.failed > 0) trouble = outcome.messages[0] ?? 'Could not restore purchases. Please try again.'; }
+      const pro = (await fetchMyECardEntitlement()).is_pro; if (pro) void refreshProfile();
+      setNote(trouble || (pro ? 'Pro is active' : ios && IAP_ENABLED ? 'No previous purchases were found for this Apple ID.' : 'No payment found yet. If you just paid, wait a moment and check again.'));
+    } catch (error) { console.warn('[eCard Pro restore]', error); setNote('Could not restore purchases. Please try again.'); } finally { setChecking(false); }
   };
-
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" />
-      
-      <LinearGradient
-        colors={['#1E0A3C', '#333333']}
-        style={styles.gradient}
-      >
-        {/* Close Button */}
-        <TouchableOpacity 
-          style={styles.closeButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="close" size={28} color="#fff" />
-        </TouchableOpacity>
-
-        <ScrollView 
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.crownContainer}>
-              <LinearGradient
-                colors={['#FFD700', '#FFA500']}
-                style={styles.crownGradient}
-              >
-                <Ionicons name="star" size={32} color="#fff" />
-              </LinearGradient>
-            </View>
-            <Text style={styles.title}>Upgrade to Pro</Text>
-            <Text style={styles.subtitle}>
-              {feature === 'theme' && themeName 
-                ? `Unlock "${themeName}" and all premium features`
-                : 'Unlock all premium features and take your card to the next level'}
-            </Text>
-            <Text style={[styles.subtitle, { marginTop: 12 }]}>
-              {copy('Free includes a design in every category and no plan-based link limit. Pro adds premium designs, galleries, embedded videos, contact forms and professional credentials.')}
-            </Text>
-          </View>
-
-          {/* Features */}
-          <View style={styles.featuresContainer}>
-            {FEATURES.map((feat, index) => (
-              <View key={index} style={styles.featureItem}>
-                <View style={styles.featureIcon}>
-                  <Ionicons name={feat.icon as any} size={20} color="#FFD700" />
-                </View>
-                <View style={styles.featureText}>
-                  <Text style={styles.featureTitle}>{copy(feat.title)}</Text>
-                  <Text style={styles.featureDescription}>{copy(feat.description)}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-
-          {/* Pricing Plans */}
-          <View style={styles.plansContainer}>
-            {/* Yearly Plan */}
-            <TouchableOpacity
-              style={[
-                styles.planCard,
-                selectedPlan === 'yearly' && styles.planCardSelected,
-              ]}
-              onPress={() => setSelectedPlan('yearly')}
-              activeOpacity={0.8}
-            >
-              {selectedPlan === 'yearly' && Platform.OS !== 'ios' && (
-                <View style={styles.bestValueBadge}>
-                  <Text style={styles.bestValueText}>BEST VALUE</Text>
-                </View>
-              )}
-              <View style={styles.planHeader}>
-                <View style={[
-                  styles.radioButton,
-                  selectedPlan === 'yearly' && styles.radioButtonSelected,
-                ]}>
-                  {selectedPlan === 'yearly' && (
-                    <View style={styles.radioButtonInner} />
-                  )}
-                </View>
-                <View style={styles.planInfo}>
-                  <Text style={styles.planName}>Yearly</Text>
-                  {Platform.OS !== 'ios' && <Text style={styles.planSavings}>Save 33%</Text>}
-                </View>
-                <View style={styles.planPrice}>
-                  <Text style={styles.priceAmount}>{Platform.OS === 'ios' ? (IAP_ENABLED ? applePrices[ECARD_PRO_ANNUAL] || '…' : 'Coming soon') : '$3.33'}</Text>
-                  <Text style={styles.pricePeriod}>{Platform.OS === 'ios' ? '/year' : '/month'}</Text>
-                </View>
-              </View>
-              {Platform.OS !== 'ios' && <Text style={styles.billedText}>Billed $39.99/year</Text>}
-            </TouchableOpacity>
-
-            {/* Monthly Plan */}
-            <TouchableOpacity
-              style={[
-                styles.planCard,
-                selectedPlan === 'monthly' && styles.planCardSelected,
-              ]}
-              onPress={() => setSelectedPlan('monthly')}
-              activeOpacity={0.8}
-            >
-              <View style={styles.planHeader}>
-                <View style={[
-                  styles.radioButton,
-                  selectedPlan === 'monthly' && styles.radioButtonSelected,
-                ]}>
-                  {selectedPlan === 'monthly' && (
-                    <View style={styles.radioButtonInner} />
-                  )}
-                </View>
-                <View style={styles.planInfo}>
-                  <Text style={styles.planName}>Monthly</Text>
-                </View>
-                <View style={styles.planPrice}>
-                  <Text style={styles.priceAmount}>{Platform.OS === 'ios' ? (IAP_ENABLED ? applePrices[ECARD_PRO_MONTHLY] || '…' : 'Coming soon') : '$4.99'}</Text>
-                  <Text style={styles.pricePeriod}>/month</Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {/* Platform Notice */}
-          {Platform.OS === 'ios' && (
-            <View style={styles.platformNotice}>
-              <Ionicons name="information-circle-outline" size={16} color="rgba(255,255,255,0.5)" />
-              <Text style={styles.platformNoticeText}>
-                {IAP_ENABLED ? (applePriceError ? copy('Apple prices could not be loaded. Please reopen this page.') : copy('Purchases are completed securely through Apple.')) : copy('Purchases through Apple are coming soon.')}
-              </Text>
-            </View>
-          )}
-
-          {/* Apple Guideline 3.1.2: renewal terms + Terms of Use / Privacy Policy links on the paywall */}
-          <View style={{ paddingHorizontal: 24, paddingTop: 8 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
-              {copy(Platform.OS === 'ios'
-                ? 'Payment is charged to your Apple ID account at confirmation. The subscription renews automatically at the same price unless it is cancelled at least 24 hours before the end of the current period. Manage or cancel it in your App Store account settings.'
-                : 'The subscription renews automatically until cancelled. You can manage or cancel it at any time.')}
-            </Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20, marginTop: 10 }}>
-              <TouchableOpacity onPress={() => Linking.openURL('https://tavvy.com/terms')} accessibilityRole="link">
-                <Text style={{ color: '#FFD700', fontSize: 12, textDecorationLine: 'underline' }}>{copy('Terms of Use')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => Linking.openURL('https://tavvy.com/privacy')} accessibilityRole="link">
-                <Text style={{ color: '#FFD700', fontSize: 12, textDecorationLine: 'underline' }}>{copy('Privacy Policy')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ScrollView>
-
-        {/* Bottom CTA */}
-        <View style={styles.bottomContainer}>
-          <TouchableOpacity
-            style={[styles.subscribeButton, (isLoading || iosPurchaseDisabled) && styles.subscribeButtonDisabled]}
-            onPress={handleSubscribe}
-            activeOpacity={0.9}
-            disabled={isLoading || iosPurchaseDisabled}
-          >
-            <LinearGradient
-              colors={['#FFD700', '#FFA500']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.subscribeGradient}
-            >
-              {isLoading ? (
-                <ActivityIndicator color="#1E0A3C" size="small" />
-              ) : (
-                <Text style={styles.subscribeText}>{Platform.OS === 'ios' && !IAP_ENABLED ? 'Coming soon' : Platform.OS === 'ios' && !applePriceReady ? 'Loading Apple prices…' : 'Subscribe Now'}</Text>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
-
-          <TouchableOpacity 
-            style={styles.restoreButton}
-            onPress={handleRestore}
-            disabled={isRestoring}
-          >
-            {isRestoring ? (
-              <ActivityIndicator color="rgba(255,255,255,0.6)" size="small" />
-            ) : (
-              <Text style={styles.restoreText}>Restore Purchases</Text>
-            )}
-          </TouchableOpacity>
-
-          <Text style={styles.termsText}>
-            Cancel anytime. By subscribing, you agree to our Terms of Service and Privacy Policy.
-          </Text>
-        </View>
-      </LinearGradient>
-    </SafeAreaView>
-  );
+  const small = { color: c.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' as const }, page = (label: string, url: string) => <TouchableOpacity accessibilityRole="link" onPress={() => void Linking.openURL(url).catch(() => setNote('That link did not open. Please try again.'))} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, fontSize: 15, fontWeight: '600' }}>{copy(label)}</Text></TouchableOpacity>;
+  return <StepScreen step={0} of={0} onClose={() => navigation.goBack()}><Title>{copy('Make your card stand out')}</Title><Text style={{ color: c.text, fontSize: 17, lineHeight: 25, marginTop: -8 }}>{copy('Every design and color, photo galleries, videos, contact forms and credentials.')}</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 20, paddingVertical: 20 }}>{PRO_DESIGNS.map(template => <Image key={template.id} accessible accessibilityLabel={copy(template.name)} source={{ uri: designPicture(template.id, template.colorSchemes[0].id) }} style={{ width: 142, height: 300, borderRadius: 24, borderWidth: 4, borderColor: '#17151c', backgroundColor: c.panel }} />)}</ScrollView>
+    {EXTRAS.map(item => <View key={item} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><Ionicons name="checkmark" size={21} color={c.link} /><Text style={{ flex: 1, color: c.text, fontSize: 17, lineHeight: 23 }}>{copy(item)}</Text></View>)}
+    {ios && !IAP_ENABLED ? <Note>{copy('Purchases through Apple are coming soon.')}</Note> : <><View style={{ height: 8 }} />
+      {([['yearly', 'Yearly', 'a year'], ['monthly', 'Monthly', 'a month']] as const).map(([id, label, each]) => <TouchableOpacity key={id} accessibilityRole="radio" accessibilityState={{ checked: selectedPlan === id }} onPress={() => setSelectedPlan(id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, borderRadius: 20, borderWidth: 2, borderColor: selectedPlan === id ? c.link : 'transparent', backgroundColor: c.panel, paddingHorizontal: 18, marginBottom: 10 }}><Ionicons name={selectedPlan === id ? 'checkmark-circle' : 'ellipse-outline'} size={25} color={selectedPlan === id ? c.link : c.muted} /><Text style={{ flex: 1, color: c.text, fontSize: 17, fontWeight: '700' }}>{copy(label)}</Text><Text style={{ color: c.text, fontSize: 17 }}>{price(id) ? copy(each === 'a year' ? '{{price}} a year' : '{{price}} a month').replace('{{price}}', price(id)) : '…'}</Text></TouchableOpacity>)}
+      {applePriceError && <Note>{copy('Apple prices could not be loaded. Please reopen this page.')}</Note>}{!!note && <Note>{copy(note)}</Note>}
+      <Main text={copy(isLoading ? 'Opening secure checkout…' : 'Get Pro')} disabled={isLoading || !priced} onPress={() => void pay()} /></>}
+    {ios && !IAP_ENABLED && !!note && <Note>{copy(note)}</Note>}
+    <Quiet text={copy(checking ? 'Loading…' : ios ? 'Restore Purchases' : 'Already paid? Check again')} onPress={() => void restore()} />
+    {/* Apple Guideline 3.1.2: renewal terms and links to the terms and privacy pages */}
+    <Text style={small}>{copy(ios ? 'Payment is charged to your Apple ID account at confirmation. The subscription renews automatically at the same price unless it is cancelled at least 24 hours before the end of the current period. Manage or cancel it in your App Store account settings.' : 'Renews automatically. Cancel any time.')}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 6 }}>{page('Terms of Use', 'https://tavvy.com/terms')}{page('Privacy Policy', 'https://tavvy.com/privacy')}</View>
+  </StepScreen>;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#1E0A3C',
-  },
-  gradient: {
-    flex: 1,
-  },
-  closeButton: {
-    position: 'absolute',
-    top: 60,
-    right: 20,
-    zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: 80,
-    paddingHorizontal: 24,
-    paddingBottom: 200,
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: 32,
-  },
-  crownContainer: {
-    marginBottom: 16,
-  },
-  crownGradient: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.7)',
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  featuresContainer: {
-    marginBottom: 32,
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  featureIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,215,0,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-  featureText: {
-    flex: 1,
-  },
-  featureTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  featureDescription: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.6)',
-    marginTop: 2,
-  },
-  plansContainer: {
-    gap: 12,
-    marginBottom: 24,
-  },
-  planCard: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    position: 'relative',
-  },
-  planCardSelected: {
-    borderColor: '#FFD700',
-    backgroundColor: 'rgba(255,215,0,0.1)',
-  },
-  bestValueBadge: {
-    position: 'absolute',
-    top: -10,
-    right: 16,
-    backgroundColor: '#FFD700',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  bestValueText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#1E0A3C',
-  },
-  planHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  radioButton: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  radioButtonSelected: {
-    borderColor: '#FFD700',
-  },
-  radioButtonInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#FFD700',
-  },
-  planInfo: {
-    flex: 1,
-  },
-  planName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  planSavings: {
-    fontSize: 13,
-    color: '#00C853',
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  planPrice: {
-    alignItems: 'flex-end',
-  },
-  priceAmount: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  pricePeriod: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.6)',
-  },
-  billedText: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.5)',
-    marginTop: 8,
-    marginLeft: 36,
-  },
-  platformNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-  },
-  platformNoticeText: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
-    textAlign: 'center',
-  },
-  bottomContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-    paddingBottom: 40,
-    backgroundColor: '#1E0A3C',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-  },
-  subscribeButton: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    marginBottom: 12,
-  },
-  subscribeButtonDisabled: {
-    opacity: 0.7,
-  },
-  subscribeGradient: {
-    paddingVertical: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 56,
-  },
-  subscribeText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1E0A3C',
-  },
-  restoreButton: {
-    alignItems: 'center',
-    paddingVertical: 12,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  restoreText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.6)',
-  },
-  termsText: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.4)',
-    textAlign: 'center',
-    marginTop: 12,
-    lineHeight: 16,
-  },
-});
