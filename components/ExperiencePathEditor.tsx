@@ -1,42 +1,38 @@
-import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+/** Plan a day out: name it, pick the stops in order, share it. Same as the website. */
+import React, { useState } from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Chip, Chips, Field, Heading, Hint, Main, Note, Quiet, Title, useStepColors } from './steps/StepScreen';
 import { useAuth } from '../contexts/AuthContext';
-import { useThemeContext } from '../contexts/ThemeContext';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 import { supabase } from '../lib/supabaseClient';
 import { useExperienceEditor } from '../lib/useExperienceEditor';
-import design from '../config/design.json';
 
-export default function ExperiencePathEditor({ pathId, onSaved, onCancel }: { pathId: string; onSaved: (id: string) => void; onCancel: () => void }) {
-  const { user } = useAuth();
-  const navigation = useNavigation<any>();
-  const { isDark } = useThemeContext();
-  const palette = isDark ? design.dark : design.light;
-  const editor = useExperienceEditor(supabase, pathId, user?.id);
-  const { draft, setDraft } = editor;
-  const text = { color: palette.text };
-  const secondary = { color: palette.textSecondary };
-  const field = [styles.field, { color: palette.text, borderColor: palette.border, backgroundColor: palette.surface }];
-  const button = (label: string, action: () => void, disabled = false, primary = false) => <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled || editor.saving} onPress={action} style={[styles.button, { borderColor: palette.border, backgroundColor: primary ? design.primary : palette.surface, opacity: disabled || editor.saving ? 0.5 : 1 }]}><Text style={{ color: primary ? '#FFFFFF' : palette.link }}>{label}</Text></TouchableOpacity>;
-  if (!user) return <View><Text style={[styles.title, text]}>Create an experience path</Text><Text style={[styles.description, secondary]}>Sign in to collect real places into a path of your own.</Text>{button('Sign in', () => navigation.navigate('Login'))}</View>;
-  if (editor.loading) return <ActivityIndicator accessibilityLabel="Opening your path" color={palette.link} />;
-  if (editor.loadError) return <View><Text accessibilityRole="alert" style={text}>{editor.loadError}</Text>{button('Retry', editor.retry)}{button('Back', onCancel)}</View>;
+const LONG: [string, string][] = [['120', 'A couple of hours'], ['240', 'Half a day'], ['480', 'A full day'], ['2880', 'A weekend']];
+export default function ExperiencePathEditor({ pathId, onSaved, onCancel, onSignIn }: { pathId: string; onSaved: (id: string) => void; onCancel: () => void; onSignIn: () => void }) {
+  const copy = useReleaseCopy(), c = useStepColors(), { user } = useAuth(), editor = useExperienceEditor(supabase, pathId, user?.id), { draft, setDraft } = editor, stops = draft.stops;
+  const [noting, setNoting] = useState<number | null>(null), [about, setAbout] = useState(false);
+  if (!user) return <><Title>{copy('Plan a day out')}</Title><Hint>{copy('Pick a few places, put them in order and share them with friends. Sign in so we can save it for you.')}</Hint><Main text={copy('Sign in')} onPress={onSignIn} /></>;
+  if (editor.loading) return <Hint>{copy('Loading…')}</Hint>;
+  if (editor.loadError) return <><Note>{copy(editor.loadError)}</Note><Main text={copy('Try again')} onPress={editor.retry} /></>;
   const save = async (publish: boolean) => { const id = await editor.save(publish); if (id) onSaved(id); };
-  return <View>
-    <Text style={[styles.eyebrow, { color: palette.link }]}>YOUR PLACES, YOUR PLAN</Text><Text style={[styles.title, text]}>{pathId === 'new' ? 'Create a path' : 'Edit your path'}</Text><Text style={[styles.description, secondary]}>Bring a few real places together. Save a private draft or publish it for others to discover.</Text>
-    <Text style={[styles.label, text]}>Path title</Text><TextInput accessibilityLabel="Path title" editable={!editor.saving} maxLength={200} style={field} value={draft.title} onChangeText={title => setDraft({ ...draft, title })} placeholder="Give your path a name" placeholderTextColor={palette.textSecondary} />
-    <Text style={[styles.label, text]}>About this path</Text><TextInput accessibilityLabel="About this path" editable={!editor.saving} multiline maxLength={5000} style={[field, styles.multiline]} value={draft.description} onChangeText={description => setDraft({ ...draft, description })} placeholder="What makes these places worth visiting together?" placeholderTextColor={palette.textSecondary} />
-    <Text style={[styles.label, text]}>Category (optional)</Text><TextInput accessibilityLabel="Category" editable={!editor.saving} maxLength={80} style={field} value={draft.category} onChangeText={category => setDraft({ ...draft, category })} />
-    <Text style={[styles.label, text]}>Duration in minutes (optional)</Text><TextInput accessibilityLabel="Duration in minutes" editable={!editor.saving} keyboardType="number-pad" style={field} value={draft.duration_minutes} onChangeText={duration_minutes => setDraft({ ...draft, duration_minutes })} />
-    <Text style={[styles.label, text]}>Cover image URL (optional)</Text><TextInput accessibilityLabel="Cover image URL" editable={!editor.saving} autoCapitalize="none" keyboardType="url" style={field} value={draft.cover_image_url} onChangeText={cover_image_url => setDraft({ ...draft, cover_image_url })} placeholder="https://…" placeholderTextColor={palette.textSecondary} />
-    <Text style={[styles.heading, text]}>Your stops</Text><Text style={[styles.description, secondary]}>Add places in the order you would visit them. You can move or remove a stop before saving.</Text>
-    {!draft.stops.length && <Text style={secondary}>No stops yet. Search for a place below.</Text>}
-    {draft.stops.map((stop, index) => <View key={`${stop.place_id}-${index}`} style={[styles.stop, { backgroundColor: palette.surface, borderColor: palette.border }]}><Text style={[styles.stopTitle, text]}>{index + 1}. {stop.name}</Text><View style={styles.row}>{button('Move up', () => editor.move(index, -1), index === 0)}{button('Move down', () => editor.move(index, 1), index === draft.stops.length - 1)}{button('Remove', () => editor.remove(index))}</View><Text style={[styles.label, text]}>Note for this stop</Text><TextInput accessibilityLabel={`Note for ${stop.name}`} editable={!editor.saving} multiline maxLength={2000} style={[field, styles.multiline]} value={stop.note} onChangeText={note => setDraft({ ...draft, stops: draft.stops.map((item, i) => index === i ? { ...item, note } : item) })} /></View>)}
-    <Text style={[styles.label, text]}>Find a place</Text><TextInput accessibilityLabel="Find a place" editable={!editor.saving} style={field} value={editor.query} onChangeText={editor.setQuery} placeholder="Search by place name" placeholderTextColor={palette.textSecondary} />
-    {editor.searching ? <ActivityIndicator color={palette.link} accessibilityLabel="Finding places" /> : editor.searchError ? <View><Text accessibilityRole="alert" style={text}>{editor.searchError}</Text>{button('Retry search', editor.retrySearch)}</View> : editor.query.trim().length >= 2 && !editor.places.length ? <Text style={secondary}>No places found. Try a more specific name.</Text> : editor.places.map(place => <TouchableOpacity key={place.id} accessibilityRole="button" accessibilityLabel={`Add ${place.name}, ${[place.city, place.region].filter(Boolean).join(', ')}`} disabled={editor.saving || draft.stops.length >= 100} style={[styles.stop, { backgroundColor: palette.surface, borderColor: palette.border }]} onPress={() => editor.add(place)}><Text style={[styles.stopTitle, text]}>{place.name}</Text><Text style={[styles.description, secondary]}>{[place.city, place.region].filter(Boolean).join(', ') || 'Location not listed'}</Text><Text style={{ color: palette.link }}>Add stop +</Text></TouchableOpacity>)}
-    {editor.places.length === 20 && <Text style={secondary}>Showing the first 20 matches. Refine the name if your place is missing.</Text>}
-    {editor.error && <Text accessibilityRole="alert" style={[styles.description, text]}>{editor.error}</Text>}
-    <View style={styles.actions}>{button(editor.saving ? 'Saving…' : editor.published ? 'Save published changes' : 'Publish path', () => save(true), false, true)}{button(editor.published ? 'Make private & save' : 'Save private draft', () => save(false))}{button('Cancel', onCancel)}</View>
-  </View>;
+  const tool = (icon: any, label: string, off: boolean, press: () => void) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy(label)} accessibilityState={{ disabled: off }} disabled={off} onPress={() => { setNoting(null); press(); }} style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : 1 }}><Ionicons name={icon} size={20} color={c.muted} /></TouchableOpacity>;
+  return <><Title>{copy(pathId === 'new' ? 'Plan a day out' : 'Change your plan')}</Title>
+    <Field label={copy('Name it')} placeholder={copy('Sunday with the kids')} maxLength={200} value={draft.title} onChangeText={title => setDraft({ ...draft, title })} />
+    <Heading>{copy('Stops, in order')}</Heading>
+    {stops.map((stop, index) => <View key={`${stop.place_id}-${index}`} style={{ backgroundColor: c.panel, borderRadius: 18, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, marginBottom: 9 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c.tint, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}><Text style={{ color: c.link, fontSize: 15, fontWeight: '700' }}>{index + 1}</Text></View><Text style={{ flex: 1, color: c.text, fontSize: 17, fontWeight: '600' }}>{stop.name}</Text>
+        {tool('arrow-up', 'Move up', !index, () => editor.move(index, -1))}{tool('arrow-down', 'Move down', index === stops.length - 1, () => editor.move(index, 1))}{tool('close', 'Remove', false, () => editor.remove(index))}</View>
+      {noting === index || stop.note ? <View style={{ marginTop: 6, marginRight: 8, marginBottom: -8 }}><Field accessibilityLabel={copy('Your tip for this stop')} placeholder={copy('Your tip for this stop')} maxLength={2000} value={stop.note} style={{ backgroundColor: c.bg }} onChangeText={note => { setNoting(index); setDraft({ ...draft, stops: stops.map((item, n) => n === index ? { ...item, note } : item) }); }} /></View>
+        : <TouchableOpacity accessibilityRole="button" onPress={() => setNoting(index)} style={{ minHeight: 44, justifyContent: 'center', marginLeft: 40, alignSelf: 'flex-start' }}><Text style={{ color: c.link, fontSize: 15, fontWeight: '700' }}>{copy('Add a tip')}</Text></TouchableOpacity>}</View>)}
+    <Field accessibilityLabel={copy('Find a place to add')} placeholder={copy(stops.length ? 'Add another stop' : 'Find a place to add')} value={editor.query} onChangeText={editor.setQuery} autoCorrect={false} />
+    {editor.searching ? <Hint>{copy('Searching...')}</Hint> : editor.searchError ? <><Note>{copy(editor.searchError)}</Note><Quiet text={copy('Try again')} onPress={editor.retrySearch} /></>
+      : editor.query.trim().length >= 2 && !editor.places.length ? <Hint>{copy('We do not have that one. Try the name and the town.')}</Hint>
+      : editor.places.map(place => <TouchableOpacity key={place.id} accessibilityRole="button" disabled={stops.length >= 100} onPress={() => editor.add(place)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58, borderRadius: 18, backgroundColor: c.panel, paddingHorizontal: 18, paddingVertical: 10, marginBottom: 9 }}><View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 17 }}>{place.name}</Text>{!!(place.city || place.region) && <Text style={{ color: c.muted, fontSize: 15, marginTop: 2 }}>{[place.city, place.region].filter(Boolean).join(', ')}</Text>}</View><Ionicons name="add" size={22} color={c.link} /></TouchableOpacity>)}
+    <Heading>{copy('How long does it take?')}</Heading>
+    <Chips>{LONG.map(([minutes, label]) => <Chip key={minutes} text={copy(label)} on={draft.duration_minutes === minutes} onPress={() => setDraft({ ...draft, duration_minutes: draft.duration_minutes === minutes ? '' : minutes })} />)}</Chips>
+    <View style={{ marginTop: 22 }}>{about || draft.description ? <Field label={copy('Say something about it')} multiline maxLength={5000} value={draft.description} onChangeText={description => { setAbout(true); setDraft({ ...draft, description }); }} /> : <TouchableOpacity accessibilityRole="button" onPress={() => setAbout(true)} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: c.link, fontSize: 16, fontWeight: '600' }}>{copy('Say something about it')}</Text></TouchableOpacity>}</View>
+    {!!editor.error && <Note>{copy(editor.error)}</Note>}
+    <Main text={copy(editor.saving ? 'Saving…' : 'Save and share')} disabled={editor.saving} onPress={() => void save(true)} /><Quiet text={copy('Save just for me')} onPress={() => void save(false)} /><Quiet text={copy('Cancel')} onPress={onCancel} />
+  </>;
 }
-const styles = StyleSheet.create({ title: { fontSize: 30, fontWeight: '700', letterSpacing: -0.6, marginVertical: 12 }, heading: { fontSize: 22, fontWeight: '600', marginTop: 24 }, eyebrow: { fontSize: 10, letterSpacing: 1.4, fontWeight: '700', marginTop: 16 }, description: { fontSize: 14, lineHeight: 22, marginVertical: 10 }, label: { fontSize: 14, fontWeight: '600', marginTop: 16, marginBottom: 8 }, field: { padding: 13, borderWidth: 1, borderRadius: 12, fontSize: 15 }, multiline: { minHeight: 88, textAlignVertical: 'top' }, button: { padding: 12, borderWidth: 1, borderRadius: 12, marginVertical: 4 }, stop: { borderWidth: 1, borderRadius: 16, padding: 16, marginTop: 14 }, stopTitle: { fontSize: 16, fontWeight: '600' }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }, actions: { marginTop: 24, gap: 6 } });

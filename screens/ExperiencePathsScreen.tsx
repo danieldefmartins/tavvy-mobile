@@ -1,57 +1,33 @@
-import design from '../config/design.json';
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, TextInput, ActivityIndicator } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+/** Days out people put together from real places. */
+import React, { useCallback, useState } from 'react';
+import { Image, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { Field, Heading, Hint, Main, Note, Quiet, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
 import { useAuth } from '../contexts/AuthContext';
-import { useThemeContext } from '../contexts/ThemeContext';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { ExperiencePath, loadExperiencePaths, loadOwnedExperiencePaths, matchesPath } from '../lib/experiencePaths';
+import { planLength } from '../lib/planLength';
 import { supabase } from '../lib/supabaseClient';
-import { ExperiencePath, loadExperiencePaths, matchesPath, loadOwnedExperiencePaths } from '../lib/experiencePaths';
 
 export default function ExperiencePathsScreen() {
-  const navigation = useNavigation<any>();
-  const { user } = useAuth();
-  const { theme, isDark } = useThemeContext();
-  const palette = isDark ? design.dark : design.light;
-  const [owned, setOwned] = useState<ExperiencePath[]>([]);
-  const [ownedError, setOwnedError] = useState(false);
-  const [ownedLoading, setOwnedLoading] = useState(false);
-  const [ownedRetry, setOwnedRetry] = useState(0);
+  const navigation = useNavigation<any>(), copy = useReleaseCopy(), c = useStepColors(), { user } = useAuth();
+  const [all, setAll] = useState<ExperiencePath[]>([]), [owned, setOwned] = useState<ExperiencePath[]>([]), [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'), [mineFailed, setMineFailed] = useState(false), [retry, setRetry] = useState(0), [text, setText] = useState('');
   useFocusEffect(useCallback(() => {
-    let active = true;
-    setOwned([]); setOwnedError(false); setOwnedLoading(Boolean(user));
-    if (user) loadOwnedExperiencePaths(supabase, user.id).then(rows => { if (active) setOwned(rows); }).catch(() => { if (active) setOwnedError(true); }).finally(() => { if (active) setOwnedLoading(false); });
-    return () => { active = false; };
-  }, [user?.id, ownedRetry]));
-  const [paths, setPaths] = useState<ExperiencePath[]>([]);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setLoading(true); setError(false);
-    loadExperiencePaths(supabase).then(data => { if (active) setPaths(data); })
-      .catch(() => { if (active) setError(true); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [retry]));
-  const categories = ['all', ...Array.from(new Set(paths.map(p => p.category).filter((c): c is string => Boolean(c))))];
-  const filtered = paths.filter(p => matchesPath(p, search, category));
-  return <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-    <View style={styles.header}><TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()}><Text style={[styles.link, { color: palette.link }]}>← Back</Text></TouchableOpacity><Text style={[styles.heading, { color: theme.text }]}>Experiences</Text></View>
-    <View style={{ paddingHorizontal: 16 }}><TouchableOpacity style={{ backgroundColor: theme.primary, borderRadius: 12, padding: 14, marginBottom: 12 }} onPress={() => navigation.navigate('ExperiencePathDetail', { pathId: 'new' })}><Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Create a path</Text></TouchableOpacity></View>
-    <TextInput accessibilityLabel="Search experiences" placeholder="Search experiences…" value={search} onChangeText={setSearch} placeholderTextColor={theme.textSecondary} style={[styles.search, { backgroundColor: theme.surface, color: theme.text }]} />
-    <View><ScrollView horizontal contentContainerStyle={styles.categories}>{categories.map(c => <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: c === category }} key={c} onPress={() => setCategory(c)} style={[styles.pill, { backgroundColor: c === category ? design.primary : theme.surface }]}><Text style={{ color: c === category ? 'white' : palette.link }}>{c === 'all' ? 'All paths' : c}</Text></TouchableOpacity>)}</ScrollView></View>
-    <ScrollView contentContainerStyle={styles.content}>
-      {user && <View style={{ marginBottom: 24 }}><Text style={[styles.title, { color: theme.text }]}>My paths</Text>{ownedLoading ? <ActivityIndicator accessibilityLabel="Loading your paths" color={theme.primary} /> : ownedError ? <TouchableOpacity onPress={() => setOwnedRetry(x => x + 1)}><Text style={{ color: theme.textSecondary }}>Your paths could not be loaded. Tap to retry.</Text></TouchableOpacity> : owned.length ? owned.map(path => <TouchableOpacity key={path.id} onPress={() => navigation.navigate('ExperiencePathDetail', { pathId: path.id })}><Text style={[styles.link, { color: palette.link }]}>{path.title} · {path.is_published ? 'Published' : 'Private draft'}</Text></TouchableOpacity>) : <Text style={{ color: theme.textSecondary, marginTop: 8 }}>Your saved paths will appear here.</Text>}</View>}
-      {loading ? <ActivityIndicator accessibilityLabel="Loading experiences" /> : error ? <View><Text style={{ color: theme.textSecondary }}>Experiences could not be loaded.</Text><TouchableOpacity onPress={() => setRetry(x => x + 1)}><Text style={[styles.link, { color: palette.link }]}>Retry</Text></TouchableOpacity></View> : filtered.length === 0 ? <Text style={{ color: theme.textSecondary }}>{search || category !== 'all' ? 'No paths match your search.' : 'No published experience paths yet. Check back soon.'}</Text> : filtered.map(path => <TouchableOpacity accessibilityRole="button" key={path.id} style={[styles.card, { backgroundColor: theme.surface }]} onPress={() => navigation.navigate('ExperiencePathDetail', { pathId: path.id })}>
-        {path.cover_image_url && <Image source={{ uri: path.cover_image_url }} style={styles.image} />}
-        <View style={styles.body}><Text style={[styles.title, { color: theme.text }]}>{path.title}</Text>{path.description && <Text style={[styles.description, { color: theme.textSecondary }]}>{path.description}</Text>}<Text style={[styles.description, { color: theme.textSecondary }]}>{[path.category, path.duration_minutes != null ? `${path.duration_minutes} minutes` : null].filter(Boolean).join(' · ')}</Text></View>
-      </TouchableOpacity>)}
-    </ScrollView>
-  </SafeAreaView>;
+    let live = true; setMineFailed(false);
+    loadExperiencePaths(supabase).then(rows => { if (live) { setAll(rows); setState('ready'); } }).catch(() => { if (live) setState('error'); });
+    if (user) loadOwnedExperiencePaths(supabase, user.id).then(rows => { if (live) setOwned(rows); }).catch(() => { if (live) setMineFailed(true); }); else setOwned([]);
+    return () => { live = false; };
+  }, [user?.id, retry]));
+  const others = all.filter(path => !user || path.owner_id !== user.id), shown = others.filter(path => matchesPath(path, text)), again = () => { setState('loading'); setRetry(value => value + 1); };
+  const card = (path: ExperiencePath, mine = false) => { const line = [mine && !path.is_published && copy('Only you can see it'), planLength(path.duration_minutes) && copy(planLength(path.duration_minutes)), path.description].filter(Boolean).join(' · ');
+    return <TouchableOpacity key={path.id} accessibilityRole="button" onPress={() => navigation.navigate('ExperiencePathDetail', { pathId: path.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, borderRadius: 18, backgroundColor: c.panel, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 9 }}><View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: c.tint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{path.cover_image_url ? <Image source={{ uri: path.cover_image_url }} style={{ width: 46, height: 46 }} /> : <Ionicons name="map-outline" size={22} color={c.link} />}</View><View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>{path.title}</Text>{!!line && <Text numberOfLines={2} style={{ color: c.muted, fontSize: 15, lineHeight: 20, marginTop: 2 }}>{line}</Text>}</View><Ionicons name="chevron-forward" size={18} color={c.muted} /></TouchableOpacity>; };
+  return <StepScreen step={0} of={0} onBack={() => navigation.goBack()}><Title>{copy('Good days out, already planned')}</Title><View style={{ marginTop: -18, marginBottom: 18 }}><Hint>{copy('A few places worth doing together, in the right order.')}</Hint></View>
+    {others.length > 6 && <Field accessibilityLabel={copy('Search')} placeholder={copy('Search')} value={text} onChangeText={setText} />}
+    {mineFailed && <><Note>{copy('We could not load your own plans.')}</Note><Quiet text={copy('Try again')} onPress={again} /></>}
+    {!!owned.length && <><Heading>{copy('Yours')}</Heading>{owned.map(path => card(path, true))}</>}
+    {state === 'loading' ? <Hint>{copy('Loading…')}</Hint> : state === 'error' ? <><Note>{copy('We could not load this. Check your internet and try again.')}</Note><Quiet text={copy('Try again')} onPress={again} /></>
+      : shown.length ? <><Heading>{copy('From other people')}</Heading>{shown.map(path => card(path))}</> : <Note>{copy(text ? 'Nothing matches that. Try another word.' : 'Nobody has shared one yet. Yours can be the first: breakfast, a walk, a view, dinner.')}</Note>}
+    <Main text={copy('Plan a day out')} onPress={() => navigation.navigate('ExperiencePathDetail', { pathId: 'new' })} />
+  </StepScreen>;
 }
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' }, header: { padding: 16 }, heading: { fontSize: 28, fontWeight: '700', color: '#1F2937', marginTop: 12 }, link: { color: '#5856D6', paddingVertical: 12 }, search: { marginHorizontal: 16, padding: 14, borderRadius: 12, backgroundColor: 'white', color: '#1F2937' }, categories: { padding: 16, gap: 8 }, pill: { borderRadius: 24, padding: 12, backgroundColor: '#EDE9FE' }, selected: { backgroundColor: '#5856D6' }, content: { padding: 16, paddingBottom: 60 }, card: { backgroundColor: 'white', borderRadius: 16, overflow: 'hidden', marginBottom: 16 }, image: { width: '100%', height: 180 }, body: { padding: 16 }, title: { fontSize: 20, fontWeight: '600', color: '#1F2937' }, description: { color: '#6B7280', marginTop: 8, lineHeight: 21 },
-});

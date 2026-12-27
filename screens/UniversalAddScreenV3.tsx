@@ -35,7 +35,7 @@ const kindOf = (id: string) => [...KINDS, ...QUICK].find(kind => kind.id === id)
 
 export default function UniversalAddScreenV3() {
   const copy = useReleaseCopy(), word = useCatalogCopy(), c = useStepColors(), navigation = useNavigation<any>(), route = useRoute<any>(), { user } = useAuth();
-  const { universeId, universeName, placeType, continue: resumed } = route.params || {};
+  const { universeId, universeName, placeType, kind: wanted, continue: resumed } = route.params || {};
   const drafts = useDrafts({ universe_id: universeId, universe_place_type: placeType });
   const [step, setStep] = useState<Step>('kind'), [form, setForm] = useState<Form>(EMPTY), [ready, setReady] = useState(false), [more, setMore] = useState(false);
   const [text, setText] = useState(''), [found, setFound] = useState<FoundAddress[]>([]), [none, setNone] = useState(false), [locating, setLocating] = useState(false), [here, setHere] = useState<PlaceAtAddress[]>([]), [checking, setChecking] = useState(false);
@@ -51,6 +51,7 @@ export default function UniversalAddScreenV3() {
       if (!active) return;
       if (saved?.form && (saved.universeId || '') === (universeId || '')) { setForm({ ...EMPTY, ...saved.form }); setText(saved.form.address?.label || ''); if (universeId) setStep('where'); }
       else if (universeId) { setForm({ ...EMPTY, kind: 'place' }); setStep('where'); }
+      if (!universeId && !resumed && wanted && kindOf(wanted) && saved?.form?.kind !== wanted) { setForm({ ...EMPTY, kind: wanted }); setText(''); setStep('where'); }
       setReady(true);
     });
     return () => { active = false; };

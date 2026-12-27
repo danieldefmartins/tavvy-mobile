@@ -1,57 +1,42 @@
-import design from '../config/design.json';
-import ExperiencePathEditor from '../components/ExperiencePathEditor';
-import { useAuth } from '../contexts/AuthContext';
-import { useThemeContext } from '../contexts/ThemeContext';
+/** One day out: its stops in order, each one tap from its page. */
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, Share, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import ExperiencePathEditor from '../components/ExperiencePathEditor';
+import { Hint, Main, Note, Quiet, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
+import { useAuth } from '../contexts/AuthContext';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { ExperiencePath, ExperienceStop, loadEditableExperiencePath, loadExperiencePath, loadExperienceStops } from '../lib/experiencePaths';
+import { planLength } from '../lib/planLength';
 import { supabase } from '../lib/supabaseClient';
-import { ExperiencePath, ExperienceStop, loadExperiencePath, loadExperienceStops, loadEditableExperiencePath } from '../lib/experiencePaths';
 
 export default function ExperiencePathDetailScreen() {
-  const navigation = useNavigation<any>();
-  const { user } = useAuth();
-  const { theme, isDark } = useThemeContext();
-  const palette = isDark ? design.dark : design.light;
-  const [editing, setEditing] = useState(false);
-  const route = useRoute<any>();
-  const id = typeof route.params?.pathId === 'string' ? route.params.pathId : '';
-  const [path, setPath] = useState<ExperiencePath | null>(null);
-  const [stops, setStops] = useState<ExperienceStop[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
+  const navigation = useNavigation<any>(), route = useRoute<any>(), copy = useReleaseCopy(), c = useStepColors(), { user } = useAuth(), id = typeof route.params?.pathId === 'string' ? route.params.pathId : '';
+  const [editing, setEditing] = useState(false), [path, setPath] = useState<ExperiencePath | null>(null), [stops, setStops] = useState<ExperienceStop[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState(false), [retry, setRetry] = useState(0);
   useEffect(() => {
-    let active = true;
-    setLoading(true); setError(false); setPath(null); setStops([]);
+    if (id === 'new') return;
+    let active = true; setLoading(true); setError(false); setPath(null); setStops([]);
     (async () => {
       try {
-        const owned = user ? await loadEditableExperiencePath(supabase, id, user.id) : null;
-        const result = owned || await loadExperiencePath(supabase, id);
-        const items = result ? await loadExperienceStops(supabase, id) : [];
+        const owned = user ? await loadEditableExperiencePath(supabase, id, user.id) : null, result = owned || await loadExperiencePath(supabase, id), items = result ? await loadExperienceStops(supabase, id) : [];
         if (active) { setPath(result); setStops(items); }
-      } catch { if (active) setError(true); }
-      finally { if (active) setLoading(false); }
+      } catch { if (active) setError(true); } finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
   }, [id, retry, user?.id]);
-  return <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-    <TouchableOpacity accessibilityLabel="Go back" onPress={() => navigation.goBack()}><Text style={[styles.link, { color: palette.link }]}>← Experiences</Text></TouchableOpacity>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-      {id === 'new' || editing ? <ExperiencePathEditor pathId={id} onCancel={() => { if (id === 'new') navigation.goBack(); else setEditing(false); }} onSaved={savedId => { setEditing(false); setRetry(x => x + 1); navigation.setParams({ pathId: savedId, saved: true }); }} /> : loading ? <ActivityIndicator accessibilityLabel="Loading experience" /> : error ? <View><Text style={{ color: theme.textSecondary }}>Experience could not be loaded.</Text><TouchableOpacity onPress={() => setRetry(x => x + 1)}><Text style={[styles.link, { color: palette.link }]}>Retry</Text></TouchableOpacity></View> : !path ? <Text style={{ color: theme.textSecondary }}>Experience not found.</Text> : <>
-        {path.cover_image_url && <Image source={{ uri: path.cover_image_url }} style={styles.image} />}
-        {route.params?.saved && <Text style={{ color: theme.textSecondary }}>{path.is_published ? 'Your path is published.' : 'Your private draft is saved.'}</Text>}
-        {user?.id === path.owner_id && <TouchableOpacity onPress={() => setEditing(true)}><Text style={[styles.link, { color: palette.link }]}>Edit path · {path.is_published ? 'Published' : 'Private draft'}</Text></TouchableOpacity>}
-        <Text style={[styles.heading, { color: theme.text }]}>{path.title}</Text><Text style={[styles.description, { color: theme.textSecondary }]}>{path.description}</Text>
-        <Text style={[styles.description, { color: theme.textSecondary }]}>{[path.category, path.duration_minutes != null ? `${path.duration_minutes} minutes` : null].filter(Boolean).join(' · ')}</Text>
-        <Text style={[styles.title, { color: theme.text }]}>{stops.length} stops</Text>
-        {stops.length === 0 ? <Text style={{ color: theme.textSecondary }}>No stops have been added to this experience yet.</Text> : stops.map((stop, index) => <View key={stop.id} style={[styles.card, { backgroundColor: theme.surface }]}>
-          {stop.place ? <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('PlaceDetails', { placeId: stop.place_id })}><Text style={[styles.link, { color: palette.link }]}>{index + 1}. {stop.place.name}</Text></TouchableOpacity> : <Text style={{ color: theme.textSecondary }}>{index + 1}. Place unavailable</Text>}
-          {stop.note && <Text style={[styles.description, { color: theme.textSecondary }]}>{stop.note}</Text>}
-        </View>)}
-      </>}
-    </ScrollView>
-  </SafeAreaView>;
+  if (id === 'new' || editing) return <StepScreen step={0} of={0} onBack={() => id === 'new' ? navigation.goBack() : setEditing(false)}><ExperiencePathEditor pathId={id} onSignIn={() => navigation.navigate('Login', { returnTo: 'ExperiencePathDetail', returnParams: { pathId: id } })} onCancel={() => id === 'new' ? navigation.goBack() : setEditing(false)} onSaved={savedId => { setEditing(false); setRetry(value => value + 1); navigation.setParams({ pathId: savedId, saved: true }); }} /></StepScreen>;
+  const share = () => { const url = `https://tavvy.com/app/experience/${id}`; void Share.share({ message: `${path?.title}\n${url}` }).catch(() => {}); };
+  return <StepScreen step={0} of={0} onBack={() => navigation.goBack()}>
+    {loading ? <Hint>{copy('Loading…')}</Hint> : error ? <><Note>{copy('We could not load this. Check your internet and try again.')}</Note><Main text={copy('Try again')} onPress={() => setRetry(value => value + 1)} /></>
+      : !path ? <><Title>{copy('This one is not here')}</Title><Hint>{copy('It may be private or deleted.')}</Hint><Main text={copy('See all experiences')} onPress={() => navigation.navigate('ExperiencePaths')} /></>
+      : <>{route.params?.saved && <View style={{ marginBottom: 18, marginTop: -10 }}><Note>{copy(path.is_published ? 'Saved. Anyone with the link can see it.' : 'Saved. Only you can see it.')}</Note></View>}
+        {!!path.cover_image_url && <Image source={{ uri: path.cover_image_url }} style={{ width: '100%', height: 210, borderRadius: 22, marginBottom: 18 }} />}
+        <Title kicker={[copy(stops.length === 1 ? '1 stop' : '{{count}} stops').replace('{{count}}', String(stops.length)), planLength(path.duration_minutes) && copy(planLength(path.duration_minutes))].filter(Boolean).join(' · ')}>{path.title}</Title>
+        {!!path.description && <Text style={{ color: c.text, fontSize: 17, lineHeight: 25, marginTop: -8, marginBottom: 18 }}>{path.description}</Text>}
+        {stops.map((stop, index) => <TouchableOpacity key={stop.id} accessibilityRole="button" disabled={!stop.place} onPress={() => navigation.navigate('PlaceDetails', { placeId: stop.place_id })} style={{ flexDirection: 'row', backgroundColor: c.panel, borderRadius: 18, padding: 16, marginBottom: 9 }}>
+          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c.tint, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}><Text style={{ color: c.link, fontSize: 15, fontWeight: '700' }}>{index + 1}</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 17, lineHeight: 27, fontWeight: '600' }}>{stop.place ? stop.place.name : copy('This place is no longer listed')}</Text>{!!stop.note && <Text style={{ color: c.muted, fontSize: 16, lineHeight: 23, marginTop: 2 }}>{stop.note}</Text>}</View>{!!stop.place && <Ionicons name="chevron-forward" size={18} color={c.muted} style={{ marginTop: 5 }} />}</TouchableOpacity>)}
+        {path.is_published !== false && <Main text={copy('Share')} onPress={share} />}{!!user && user.id === path.owner_id && <Quiet text={copy('Change it')} onPress={() => setEditing(true)} />}</>}
+  </StepScreen>;
 }
-const styles = StyleSheet.create({ container: { flex: 1, backgroundColor: '#F8F9FA' }, content: { padding: 16, paddingBottom: 60 }, link: { color: '#5856D6', padding: 16, fontSize: 16 }, image: { width: '100%', height: 220, borderRadius: 16 }, heading: { fontSize: 28, fontWeight: '700', color: '#1F2937', marginTop: 16 }, title: { fontSize: 20, fontWeight: '600', marginVertical: 16 }, description: { color: '#6B7280', lineHeight: 22, marginVertical: 8 }, card: { backgroundColor: 'white', padding: 12, borderRadius: 12, marginBottom: 12 } });

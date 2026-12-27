@@ -10,43 +10,25 @@ import {
   setAppSetting,
   subscribeAppSettings,
 } from '../lib/settingsPreferences';
-// ============================================================================
-// SETTINGS SCREEN
-// ============================================================================
-// Settings screen with Language selector, Theme toggle, and other preferences
-// Place this file in: screens/SettingsScreen.tsx
-// ============================================================================
-
+/** Settings: every row here does something. */
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  SafeAreaView,
-  Switch,
-  Alert,
-  ActivityIndicator,
-  Platform,
-} from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useThemeContext } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { InlineLanguageSelector } from '../components/LanguageSelector';
-import { AutoTranslateToggle } from '../components/ReviewTranslation';
+import { Hint, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
 import BlockedAuthors from '../components/BlockedAuthors';
 
 export default function SettingsScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const { t, i18n } = useTranslation();
   const deletionCopy = accountDeletionCopy(i18n.resolvedLanguage || i18n.language);
   const copy = useReleaseCopy();
   const { user, session, signOut } = useAuth();
-  const { theme } = useThemeContext();
-  const [autoTranslate, setAutoTranslate] = useState(false);
+  const { isDark, setThemeMode } = useThemeContext(), c = useStepColors();
   const [isCheckingDeletion, setIsCheckingDeletion] = useState(false);
   const [isRestoringPurchases, setIsRestoringPurchases] = useState(false);
   const deletionGuard = useRef(createDeletionViewGuard()).current;
@@ -63,47 +45,10 @@ export default function SettingsScreen() {
     loadAppSettings().then(setAppSettingsState);
     return subscribeAppSettings(setAppSettingsState);
   }, []);
-  const {
-    pushNotifications,
-    emailNotifications,
-    liveBusinessAlerts,
-    locationSharing,
-    dataSharing,
-    distanceUnit,
-    defaultMapLayer,
-  } = appSettings;
+  const { distanceUnit, defaultMapLayer } = appSettings;
   const updateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     setAppSettingsState(prev => ({ ...prev, [key]: value }));
     setAppSetting(key, value);
-  };
-
-  // Dynamic styles based on theme
-  const dynamicStyles = {
-    container: {
-      backgroundColor: theme.background,
-    },
-    header: {
-      borderBottomColor: theme.border,
-    },
-    headerTitle: {
-      color: theme.text,
-    },
-    sectionTitle: {
-      color: theme.textSecondary,
-    },
-    settingItem: {
-      backgroundColor: theme.surface,
-      borderBottomColor: theme.border,
-    },
-    settingLabel: {
-      color: theme.text,
-    },
-    settingValue: {
-      color: theme.textSecondary,
-    },
-    dangerText: {
-      color: '#FF3B30',
-    },
   };
 
   const handleSignOut = async () => {
@@ -202,401 +147,19 @@ export default function SettingsScreen() {
     }
   };
 
-  return (
-    <SafeAreaView style={[styles.container, dynamicStyles.container]}>
-      {/* Header */}
-      <View style={[styles.header, dynamicStyles.header]}>
-        <TouchableOpacity 
-          style={styles.backButton} 
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="chevron-back" size={28} color={theme.primary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, dynamicStyles.headerTitle]}>
-          {t('settings.settings')}
-        </Text>
-        <View style={styles.headerPlaceholder} />
-      </View>
-
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <BlockedAuthors />
-        {/* ========== LANGUAGE SECTION ========== */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>
-            {t('settings.language').toUpperCase()}
-          </Text>
-          <View style={[styles.sectionContent, { backgroundColor: theme.surface }]}>
-            <InlineLanguageSelector />
-          </View>
-        </View>
-
-        {/* ========== APPEARANCE SECTION ========== */}
-        <View style={[styles.section, { paddingHorizontal: 16 }]}>
-        </View>
-
-        {/* ========== REVIEWS SECTION ========== */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>
-            {t('places.reviews').toUpperCase()}
-          </Text>
-          <View style={[styles.sectionContent, { backgroundColor: theme.surface }]}>
-            <AutoTranslateToggle 
-              enabled={autoTranslate} 
-              onToggle={setAutoTranslate} 
-            />
-          </View>
-        </View>
-
-        {/* ========== NOTIFICATIONS SECTION ========== */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>
-            {t('settings.notifications').toUpperCase()}
-          </Text>
-          <View style={[styles.sectionContent, { backgroundColor: theme.surface }]}>
-            <View style={[styles.settingRow, styles.settingRowBorder]}>
-              <View style={styles.settingLeft}>
-                <Ionicons name="notifications" size={22} color={theme.primary} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {copy("Push Notifications")}
-                </Text>
-              </View>
-              <Switch
-                value={pushNotifications}
-                onValueChange={(value) => updateSetting('pushNotifications', value)}
-                trackColor={{ false: '#E5E5EA', true: theme.primary }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-            
-            <View style={[styles.settingRow, styles.settingRowBorder]}>
-              <View style={styles.settingLeft}>
-                <Ionicons name="mail" size={22} color={theme.primary} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {copy("Email Notifications")}
-                </Text>
-              </View>
-              <Switch
-                value={emailNotifications}
-                onValueChange={(value) => updateSetting('emailNotifications', value)}
-                trackColor={{ false: '#E5E5EA', true: theme.primary }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-            
-            <View style={styles.settingRow}>
-              <View style={styles.settingLeft}>
-                <Ionicons name="radio" size={22} color={theme.primary} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {copy("Live Business Alerts")}
-                </Text>
-              </View>
-              <Switch
-                value={liveBusinessAlerts}
-                onValueChange={(value) => updateSetting('liveBusinessAlerts', value)}
-                trackColor={{ false: '#E5E5EA', true: theme.primary }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* ========== PRIVACY & SECURITY SECTION ========== */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>
-            {copy('Privacy & Security').toUpperCase()}
-          </Text>
-          <View style={[styles.sectionContent, { backgroundColor: theme.surface }]}>
-            <View style={[styles.settingRow, styles.settingRowBorder]}>
-              <View style={styles.settingLeft}>
-                <Ionicons name="location" size={22} color={theme.primary} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {copy("Location Sharing")}
-                </Text>
-              </View>
-              <Switch
-                value={locationSharing}
-                onValueChange={(value) => updateSetting('locationSharing', value)}
-                trackColor={{ false: '#E5E5EA', true: theme.primary }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-            
-            <View style={styles.settingRow}>
-              <View style={styles.settingLeft}>
-                <Ionicons name="analytics" size={22} color={theme.primary} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {copy("Share Usage Data")}
-                </Text>
-              </View>
-              <Switch
-                value={dataSharing}
-                onValueChange={(value) => updateSetting('dataSharing', value)}
-                trackColor={{ false: '#E5E5EA', true: theme.primary }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* ========== PREFERENCES SECTION ========== */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>
-            {copy('Preferences').toUpperCase()}
-          </Text>
-          <View style={[styles.sectionContent, { backgroundColor: theme.surface }]}>
-            <TouchableOpacity 
-              style={[styles.settingRow, styles.settingRowBorder]}
-              onPress={() => {
-                Alert.alert(
-                  copy("Distance Unit"),
-                  copy("Choose your preferred distance unit"),
-                  [
-                    {
-                      text: copy("Miles"),
-                      onPress: () => updateSetting('distanceUnit', 'miles'),
-                    },
-                    {
-                      text: copy("Kilometers"),
-                      onPress: () => updateSetting('distanceUnit', 'km'),
-                    },
-                    { text: copy("Cancel"), style: 'cancel' },
-                  ]
-                );
-              }}
-            >
-              <View style={styles.settingLeft}>
-                <Ionicons name="speedometer" size={22} color={theme.primary} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {copy("Distance Unit")}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={[styles.settingValue, dynamicStyles.settingValue]}>
-                  {distanceUnit === 'miles' ? copy("Miles") : copy("Kilometers")}
-                </Text>
-                <Ionicons name="chevron-forward" size={20} color={theme.textTertiary} />
-              </View>
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={styles.settingRow}
-              onPress={() => {
-                Alert.alert(
-                  copy("Default Map Layer"),
-                  copy("Choose your default map style"),
-                  [
-                    {
-                      text: copy("Standard"),
-                      onPress: () => updateSetting('defaultMapLayer', 'standard'),
-                    },
-                    {
-                      text: copy("Dark"),
-                      onPress: () => updateSetting('defaultMapLayer', 'dark'),
-                    },
-                    {
-                      text: copy("Satellite"),
-                      onPress: () => updateSetting('defaultMapLayer', 'satellite'),
-                    },
-                    { text: copy("Cancel"), style: 'cancel' },
-                  ]
-                );
-              }}
-            >
-              <View style={styles.settingLeft}>
-                <Ionicons name="map" size={22} color={theme.primary} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {copy("Default Map Layer")}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={[styles.settingValue, dynamicStyles.settingValue]}>
-                  {copy(defaultMapLayer === 'standard' ? 'Standard' : defaultMapLayer === 'dark' ? 'Dark' : 'Satellite')}
-                </Text>
-                <Ionicons name="chevron-forward" size={20} color={theme.textTertiary} />
-              </View>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* ========== SUPPORT SECTION ========== */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>
-            {t('settings.helpSupport').toUpperCase()}
-          </Text>
-          <View style={[styles.sectionContent, { backgroundColor: theme.surface }]}>
-            <TouchableOpacity 
-              style={[styles.settingRow, styles.settingRowBorder]}
-              onPress={() => navigation.navigate('HelpSupport' as never)}
-            >
-              <View style={styles.settingLeft}>
-                <Ionicons name="help-circle" size={22} color={theme.brandOrange} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {t('settings.contactSupport')}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={theme.textTertiary} />
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={[styles.settingRow, styles.settingRowBorder]}
-              onPress={() => navigation.navigate('HelpSupport' as never)}
-            >
-              <View style={styles.settingLeft}>
-                <Ionicons name="document-text" size={22} color={theme.signalPros} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {t('settings.communityGuidelines')}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={theme.textTertiary} />
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={Platform.OS === 'ios' ? [styles.settingRow, styles.settingRowBorder] : styles.settingRow}>
-              <View style={styles.settingLeft}>
-                <Ionicons name="shield-checkmark" size={22} color={theme.signalUniverse} />
-                <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                  {t('settings.privacyPolicy')}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={theme.textTertiary} />
-            </TouchableOpacity>
-
-            {Platform.OS === 'ios' && (
-              <TouchableOpacity style={styles.settingRow} onPress={handleRestorePurchases} disabled={isRestoringPurchases}>
-                <View style={styles.settingLeft}>
-                  {isRestoringPurchases ? (
-                    <ActivityIndicator size="small" color={theme.primary} />
-                  ) : (
-                    <Ionicons name="refresh" size={22} color={theme.primary} />
-                  )}
-                  <Text style={[styles.settingLabel, dynamicStyles.settingLabel]}>
-                    {copy('Restore Purchases')}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-
-        {/* ========== ACCOUNT SECTION ========== */}
-        {user && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>
-              {t('settings.account').toUpperCase()}
-            </Text>
-            <View style={[styles.sectionContent, { backgroundColor: theme.surface }]}>
-              <TouchableOpacity 
-                style={[styles.settingRow, styles.settingRowBorder]}
-                onPress={handleSignOut}
-              >
-                <View style={styles.settingLeft}>
-                  <Ionicons name="log-out" size={22} color="#FF3B30" />
-                  <Text style={[styles.settingLabel, dynamicStyles.dangerText]}>
-                    {t('auth.signOut')}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-              
-              <TouchableOpacity 
-                style={styles.settingRow}
-                onPress={handleDeleteAccount}
-                disabled={isCheckingDeletion}
-              >
-                <View style={styles.settingLeft}>
-                  {isCheckingDeletion ? (
-                    <ActivityIndicator size="small" color="#FF3B30" />
-                  ) : (
-                    <Ionicons name="trash" size={22} color="#FF3B30" />
-                  )}
-                  <Text style={[styles.settingLabel, dynamicStyles.dangerText]}>
-                    {t('auth.deleteAccount')}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* App Version */}
-        <View style={styles.appInfo}>
-          <Text style={[styles.appInfoText, { color: theme.textTertiary }]}>
-            {t('common.version', { version: Constants.expoConfig?.version || '1.0.1' })}
-          </Text>
-          <Text style={[styles.appInfoText, { color: theme.textTertiary }]}>
-            {t('common.tagline')}
-          </Text>
-        </View>
-
-        <View style={{ height: 40 }} />
-      </ScrollView>
-    </SafeAreaView>
-  );
+  const go = (label: string, press: () => void, value?: string) => <Line key={label} label={copy(label)} value={value} onPress={press} />;
+  const pick = <T extends string,>(label: string, value: T, options: [T, string][], change: (next: T) => void) => <View style={{ minHeight: 56, paddingLeft: 18, paddingRight: 10, paddingVertical: 8, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><Text style={{ flexGrow: 1, color: c.text, fontSize: 17 }}>{copy(label)}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', backgroundColor: c.bg, borderRadius: 14, padding: 3 }}>{options.map(([key, text]) => <TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{ selected: value === key }} onPress={() => change(key)} style={{ minHeight: 42, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 11, backgroundColor: value === key ? c.accent : 'transparent' }}><Text style={{ color: value === key ? '#fff' : c.muted, fontSize: 15, fontWeight: value === key ? '600' : '400' }}>{copy(text)}</Text></TouchableOpacity>)}</View></View>;
+  const flip = (label: string, key: 'pushNotifications' | 'locationSharing') => <View style={{ minHeight: 56, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}><Text style={{ flex: 1, color: c.text, fontSize: 17 }}>{copy(label)}</Text><Switch accessibilityLabel={copy(label)} value={appSettings[key]} onValueChange={value => updateSetting(key, value)} trackColor={{ false: c.soft, true: c.accent }} /></View>;
+  return <StepScreen step={0} of={0} onBack={() => navigation.goBack()}><Title>{copy('Settings')}</Title>
+    <Group title={copy('Your account')}>{user ? [go('Name and photo', () => navigation.navigate('Apps', { screen: 'EditProfile' })), go('Password', () => navigation.navigate('Login', { mode: 'password' }))] : [go('Sign in', () => navigation.navigate('Login', { returnTo: 'Settings' })), go('Create account', () => navigation.navigate('SignUp', { returnTo: 'Settings' }))]}</Group>
+    <Group title={copy('How Tavvy looks')}><InlineLanguageSelector />{pick('Appearance', isDark ? 'dark' : 'light', [['light', 'Light'], ['dark', 'Dark']], next => setThemeMode(next as 'light' | 'dark'))}{pick('Distances in', distanceUnit, [['miles', 'Miles'], ['km', 'Kilometers']], next => updateSetting('distanceUnit', next as AppSettings['distanceUnit']))}{pick('Map', defaultMapLayer, [['standard', 'Standard'], ['dark', 'Dark'], ['satellite', 'Satellite']], next => updateSetting('defaultMapLayer', next as AppSettings['defaultMapLayer']))}</Group>
+    <Group title={copy('This phone')}>{flip('Notifications', 'pushNotifications')}{flip('Use my location', 'locationSharing')}</Group>
+    {user && <Group title={copy('Safety')}><BlockedAuthors /></Group>}
+    <Group title={copy('Help and rules')}>{[go('Help', () => navigation.navigate('Apps', { screen: 'HelpSupport' })), go('Community Guidelines', () => navigation.navigate('Apps', { screen: 'CommunityGuidelines' })), go('Privacy Policy', () => void Linking.openURL('https://tavvy.com/privacy')), go('Terms of Service', () => void Linking.openURL('https://tavvy.com/terms')), ...(Platform.OS === 'ios' ? [go('Restore Purchases', () => { if (!isRestoringPurchases) void handleRestorePurchases(); }, isRestoringPurchases ? '…' : undefined)] : [])]}</Group>
+    {user && <><TouchableOpacity accessibilityRole="button" onPress={() => void handleSignOut()} style={{ minHeight: 54, borderRadius: 17, backgroundColor: c.panel, alignItems: 'center', justifyContent: 'center', marginTop: 26 }}><Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{t('auth.signOut')}</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" disabled={isCheckingDeletion} onPress={() => void handleDeleteAccount()} style={{ minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 4 }}><Text style={{ color: isDark ? '#ff9c94' : '#b3261e', fontSize: 16 }}>{isCheckingDeletion ? copy('Loading…') : t('auth.deleteAccount')}</Text></TouchableOpacity></>}
+    <Hint center>{t('common.version', { version: Constants.expoConfig?.version || '' })}</Hint>
+  </StepScreen>;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  backButton: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  headerPlaceholder: {
-    width: 36,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  section: {
-    marginTop: 24,
-    paddingHorizontal: 16,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 8,
-    marginLeft: 4,
-  },
-  sectionContent: {
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  settingValue: { fontSize: 14 },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  settingRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E5EA',
-  },
-  settingLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  settingLabel: {
-    fontSize: 16,
-    marginLeft: 12,
-  },
-  appInfo: {
-    alignItems: 'center',
-    paddingVertical: 32,
-  },
-  appInfoText: {
-    fontSize: 14,
-    marginBottom: 4,
-  },
-});
+const Group = ({ title, children }: { title: string; children: React.ReactNode }) => { const c = useStepColors(), rows = React.Children.toArray(children); return <View style={{ marginBottom: 22 }}><Text accessibilityRole="header" style={{ color: c.muted, fontSize: 15, fontWeight: '600', marginLeft: 4, marginBottom: 8 }}>{title}</Text><View style={{ backgroundColor: c.panel, borderRadius: 20, overflow: 'hidden' }}>{rows.map((row, index) => <View key={index} style={index ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.muted + '55' } : undefined}>{row}</View>)}</View></View>; };
+const Line = ({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) => { const c = useStepColors(); return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ minHeight: 56, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ flex: 1, color: c.text, fontSize: 17 }}>{label}</Text>{!!value && <Text style={{ color: c.muted, fontSize: 16 }}>{value}</Text>}<Ionicons name="chevron-forward" size={18} color={c.muted} /></TouchableOpacity>; };

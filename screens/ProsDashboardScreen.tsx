@@ -63,7 +63,7 @@ export default function ProsDashboardScreen() {
           <Text style={styles.emptySubtitle}>Please sign in to access your Pro dashboard</Text>
           <TouchableOpacity
             style={styles.signInButton}
-            onPress={() => navigation.navigate('ProsLogin')}
+            onPress={() => navigation.navigate('Login', { returnTo: 'ProsDashboard' })}
           >
             <Text style={styles.signInButtonText}>Sign In</Text>
           </TouchableOpacity>

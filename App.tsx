@@ -85,7 +85,6 @@ import ProsRequestQuoteScreen from './screens/ProsRequestQuoteScreen';
 import ProsLeadsScreen from './screens/ProsLeadsScreen';
 import ProsRequestScreen from './screens/ProsRequestScreen';
 import ProsProjectStatusScreen from './screens/ProsProjectStatusScreen';
-import ProsLoginScreen from './screens/ProsLoginScreen';
 import ProsManageProfileScreen from './screens/ProsManageProfileScreen';
 import ProsPaywallScreen from './screens/ProsPaywallScreen';
 
@@ -263,7 +262,6 @@ function AppsStack({ route }: any) {
       {/* Auth */}
       <MenuStackNav.Screen name="Login" component={LoginScreen} />
       <MenuStackNav.Screen name="SignUp" component={SignUpScreen} />
-      <MenuStackNav.Screen name="ProsLogin" component={ProsLoginScreen} />
 
       {/* Shared screens accessible from menu */}
       <MenuStackNav.Screen name="RateCity" component={RateCityScreen} />
