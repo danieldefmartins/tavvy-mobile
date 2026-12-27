@@ -102,11 +102,9 @@ export function useDrafts(context: Record<string, any> = {}) {
   // Simple online check using fetch
   const checkOnlineStatus = useCallback(async () => {
     try {
-      const response = await fetch('https://www.google.com/favicon.ico', {
-        method: 'HEAD',
-        cache: 'no-store',
-      });
-      setIsOnline(response.ok);
+      // Any answer from our own site means we are online (Google is blocked in some countries).
+      await fetch('https://tavvy.com/favicon.ico', { method: 'HEAD', cache: 'no-store' });
+      setIsOnline(true);
     } catch {
       setIsOnline(false);
     }

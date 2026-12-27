@@ -52,7 +52,6 @@ import UniverseDiscoveryScreen from './screens/UniverseDiscoveryScreen';
 import CruiseDirectoryScreen from './screens/CruiseDirectoryScreen';
 import UniverseLandingScreen from './screens/UniverseLandingScreen';
 
-import UniversalAddScreen from './screens/UniversalAddScreen';
 import UniversalAddScreenV3 from './screens/UniversalAddScreenV3';
 import AddPlaceScreen from './screens/AddPlaceScreen';
 import BusinessCardScannerScreen from './screens/BusinessCardScannerScreen';

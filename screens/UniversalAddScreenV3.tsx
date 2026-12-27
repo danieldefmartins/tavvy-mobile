@@ -1,1164 +1,168 @@
-/**
- * Tavvy Universal Add Screen V3
- * 
- * Complete implementation of the Universal Add flow:
- * - Step 1: GPS auto-populate location with Yes/No confirmation
- * - Step 2: Business type selection (Physical/Service/On-the-go)
- * - Step 3: Content type selection (Business, Event, RV, Quick Add, etc.)
- * - Step 4: Category and details
- * - Step 5: Photos
- * - Step 6: Review and submit
- * 
- * Features:
- * - Auto-save as you go
- * - Resume incomplete drafts
- * - Offline mode support
- * - Taps reward on completion
- */
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  Modal,
-  TextInput,
-  Dimensions,
-  Image,
-  FlatList,
-  ActionSheetIOS,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute } from '@react-navigation/native';
+/** Add anything people can review: what it is, where it is, what it is called. Sign-in is only needed at the end. Same as the website. */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useDrafts, ContentType, ContentSubtype, ContentDraft } from '../hooks/useDrafts';
-import { useLocation, LocationData } from '../hooks/useLocation';
-import ECardAddressAutocomplete, { AddressData } from '../components/ecard/AddressAutocomplete';
+import * as Location from 'expo-location';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { Chip, Chips, Done, Field, Heading, Hint, Main, Note, Quiet, Row, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
+import WhenField from '../components/steps/WhenField';
 import { useAuth } from '../contexts/AuthContext';
+import { useCatalogCopy } from '../hooks/useCatalogCopy';
+import { ContentSubtype, ContentType, useDrafts } from '../hooks/useDrafts';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 import { EDITABLE_PLACE_FIELDS, findPlacesAtAddress, PlaceAtAddress, submitEditSuggestion } from '../lib/addPlaceFlow';
-import { searchBusinessCategories } from '../lib/businessCategories';
+import { BUSINESS_CATEGORIES } from '../lib/businessCategories';
+import { addressAt, FoundAddress, searchAddress } from '../lib/geoSearch';
+import { supabase } from '../lib/supabaseClient';
 
-// Address typed before signing in; restored after login so nobody has to start over.
-const PENDING_ADDRESS_KEY = '@tavvy_add_pending_address';
-const EMPTY_ADDRESS: AddressData = { address1: '', address2: '', city: '', state: '', zipCode: '', country: 'USA', formattedAddress: '' };
-import { useTranslation } from 'react-i18next';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-type Step = 'location' | 'existing_places' | 'suggest_changes' | 'business_type' | 'service_location' | 'content_type' | 'details' | 'photos' | 'review';
-
-interface BusinessType {
-  id: ContentSubtype;
-  title: string;
-  description: string;
-  icon: string;
-}
-
-interface ContentTypeOption {
-  id: ContentType;
-  title: string;
-  description: string;
-  icon: string;
-  subtypes?: { id: ContentSubtype; title: string; icon: string }[];
-}
-
-const BUSINESS_TYPES: BusinessType[] = [
-  { id: 'physical', title: 'Business with a Physical Place', description: 'Restaurant, store, office, etc.', icon: 'storefront-outline' },
-  { id: 'service', title: 'Service Business', description: 'Plumber, consultant, freelancer, etc.', icon: 'construct-outline' },
-  { id: 'on_the_go', title: 'On-the-Go Business', description: 'Food truck, mobile service, pop-up, etc.', icon: 'car-outline' },
+type Kind = { id: string; type: ContentType; subtype: ContentSubtype | null; label: string; hint?: string; icon: any };
+type Step = 'kind' | 'where' | 'name' | 'done' | 'fix' | 'fixed';
+const KINDS: Kind[] = [
+  { id: 'place', type: 'business', subtype: 'physical', label: 'A place people visit', hint: 'Restaurant, shop, hotel, park, ride…', icon: 'storefront-outline' },
+  { id: 'service', type: 'business', subtype: 'service', label: 'A business that comes to you', hint: 'Plumber, cleaner, dog walker…', icon: 'home-outline' },
+  { id: 'truck', type: 'business', subtype: 'on_the_go', label: 'A food truck or mobile stand', icon: 'fast-food-outline' },
+  { id: 'event', type: 'event', subtype: null, label: 'An event', icon: 'calendar-outline' },
+  { id: 'camp', type: 'rv_campground', subtype: 'campground', label: 'An RV park or campground', icon: 'bonfire-outline' },
 ];
-
-const CONTENT_TYPES: ContentTypeOption[] = [
-  { id: 'business', title: 'Business', description: 'Add a business or place', icon: 'business-outline' },
-  { id: 'event', title: 'Event', description: 'Add an event or happening', icon: 'calendar-outline' },
-  { id: 'rv_campground', title: 'RV & Campground', description: 'Add camping or RV spot', icon: 'bonfire-outline',
-    subtypes: [
-      { id: 'rv_park', title: 'RV Park', icon: 'car-sport-outline' },
-      { id: 'campground', title: 'Campground', icon: 'bonfire-outline' },
-      { id: 'boondocking', title: 'Boondocking Spot', icon: 'map-outline' },
-      { id: 'overnight_parking', title: 'Overnight Parking', icon: 'car-outline' },
-    ],
-  },
-  { id: 'quick_add', title: 'Quick Add', description: 'Restroom, parking, ATM, etc.', icon: 'flash-outline',
-    subtypes: [
-      { id: 'restroom', title: 'Restroom', icon: 'water-outline' },
-      { id: 'parking', title: 'Parking', icon: 'car-outline' },
-      { id: 'atm', title: 'ATM', icon: 'card-outline' },
-      { id: 'water_fountain', title: 'Water Fountain', icon: 'water-outline' },
-      { id: 'pet_relief', title: 'Pet Relief Area', icon: 'paw-outline' },
-      { id: 'photo_spot', title: 'Photo Spot', icon: 'camera-outline' },
-    ],
-  },
-];
-
-// Note: service_location step is conditional - only shown for service businesses
-const STEPS: Step[] = ['location', 'business_type', 'service_location', 'content_type', 'details', 'photos', 'review'];
-const STEPS_WITHOUT_SERVICE_LOCATION: Step[] = ['location', 'business_type', 'content_type', 'details', 'photos', 'review'];
+const QUICK: Kind[] = ([['restroom', 'Restroom', 'man-outline'], ['parking', 'Parking', 'car-outline'], ['atm', 'ATM', 'card-outline'], ['water_fountain', 'Water fountain', 'water-outline'], ['pet_relief', 'Pet relief area', 'paw-outline'], ['photo_spot', 'Photo spot', 'camera-outline']] as const).map(([id, label, icon]) => ({ id, label, icon, type: 'quick_add' as ContentType, subtype: id as ContentSubtype }));
+const POPULAR: Record<string, string[]> = { place: ['Restaurant', 'Coffee Shop', 'Hotel', 'Park', 'Bar', 'Hair Salon', 'Gym', 'Museum'], service: ['Plumber', 'Electrician', 'Handyman', 'Cleaning Service', 'Landscaping', 'Dog Walker'] };
+const EMPTY = { kind: '', address: null as FoundAddress | null, name: '', category: '', start: '', end: '', description: '', phone: '', website: '', email: '', instagram: '', facebook: '', photos: [] as string[] };
+type Form = typeof EMPTY;
+const DRAFT = '@tavvy_add_form';
+const kindOf = (id: string) => [...KINDS, ...QUICK].find(kind => kind.id === id);
 
 export default function UniversalAddScreenV3() {
-  const { t } = useTranslation();
-  const navigation = useNavigation();
-  const route = useRoute<any>();
-  const { 
-    currentDraft, pendingDraft, isLoading, isSaving, saveError, isOnline,
-    createDraft, updateDraft, deleteDraft, snoozeDraft, submitDraft,
-    resumeDraft, dismissPendingDraft,
-  } = useDrafts({ universe_id: route.params?.universeId, universe_place_type: route.params?.placeType });
-  useEffect(() => { if (saveError) Alert.alert('Draft not saved', saveError); }, [saveError]);
+  const copy = useReleaseCopy(), word = useCatalogCopy(), c = useStepColors(), navigation = useNavigation<any>(), route = useRoute<any>(), { user } = useAuth();
+  const { universeId, universeName, placeType, continue: resumed } = route.params || {};
+  const drafts = useDrafts({ universe_id: universeId, universe_place_type: placeType });
+  const [step, setStep] = useState<Step>('kind'), [form, setForm] = useState<Form>(EMPTY), [ready, setReady] = useState(false), [more, setMore] = useState(false);
+  const [text, setText] = useState(''), [found, setFound] = useState<FoundAddress[]>([]), [none, setNone] = useState(false), [locating, setLocating] = useState(false), [here, setHere] = useState<PlaceAtAddress[]>([]), [checking, setChecking] = useState(false);
+  const [categoryText, setCategoryText] = useState(''), [busy, setBusy] = useState(false), [problem, setProblem] = useState(''), working = useRef(false);
+  const [fixing, setFixing] = useState<PlaceAtAddress | null>(null), [fixes, setFixes] = useState<Record<string, string>>({}), [fixNote, setFixNote] = useState('');
+  const update = (change: Partial<Form>) => setForm(value => ({ ...value, ...change }));
+  const kind = kindOf(form.kind), service = kind?.id === 'service', quick = kind?.type === 'quick_add', needsCategory = kind?.type === 'business' && kind.id !== 'truck' && !placeType;
 
-  const { location, isLoading: isLoadingLocation, requestLocation } = useLocation();
-
-  const [currentStep, setCurrentStep] = useState<Step>('location');
-  const [showResumeModal, setShowResumeModal] = useState(false);
-  const [selectedBusinessType, setSelectedBusinessType] = useState<ContentSubtype | null>(null);
-  const [selectedContentType, setSelectedContentType] = useState<ContentType | null>(null);
-  const [selectedSubtype, setSelectedSubtype] = useState<ContentSubtype | null>(null);
-  const [formData, setFormData] = useState<Record<string, any>>({});
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showManualAddress, setShowManualAddress] = useState(false);
-  const [serviceHasPhysicalLocation, setServiceHasPhysicalLocation] = useState<boolean | null>(null);
-  const [manualAddressData, setManualAddressData] = useState<AddressData>({
-    address1: '',
-    address2: '',
-    city: '',
-    state: '',
-    zipCode: '',
-    country: 'USA',
-    formattedAddress: '',
-  });
-
-  // Track if we've already initialized to prevent race conditions
-  const [hasInitialized, setHasInitialized] = useState(false);
-  const [isResuming, setIsResuming] = useState(false);
-  const { user } = useAuth();
-  // Duplicate check + "suggest changes" for a place that already exists at the address.
-  const [existingMatches, setExistingMatches] = useState<PlaceAtAddress[]>([]);
-  const [selectedExisting, setSelectedExisting] = useState<PlaceAtAddress | null>(null);
-  const [suggestForm, setSuggestForm] = useState<Record<string, string>>({});
-  const [suggestReason, setSuggestReason] = useState('');
-  const [suggestSending, setSuggestSending] = useState(false);
-  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
-  const [categoryQuery, setCategoryQuery] = useState('');
-  const [checkingExisting, setCheckingExisting] = useState(false);
-  // undefined = not read yet; null = nothing pending.
-  const [pendingAddress, setPendingAddress] = useState<AddressData | null | undefined>(undefined);
+  // Answers live on this phone until the end, so signing in or closing the app never loses them.
   useEffect(() => {
-    AsyncStorage.getItem(PENDING_ADDRESS_KEY).then(raw => { try { setPendingAddress(raw ? JSON.parse(raw) : null); } catch { setPendingAddress(null); } }).catch(() => setPendingAddress(null));
-  }, []);
-  // Back from login with a saved address: continue exactly where the person left off.
-  useEffect(() => {
-    if (!pendingAddress || isLoading) return;
-    if (!user) { setManualAddressData(pendingAddress); setShowManualAddress(true); return; }
-    AsyncStorage.removeItem(PENDING_ADDRESS_KEY).catch(() => {});
-    const saved = pendingAddress; setPendingAddress(null);
-    void continueWithAddress(saved);
-  }, [pendingAddress, user, isLoading]);
-  
-  // Show resume modal when there's a pending draft
-  useEffect(() => {
-    if (isLoading) return; // Wait for loading to complete
-    
-    if (pendingDraft && !currentDraft && !isResuming) {
-      setShowResumeModal(true);
-    }
-  }, [pendingDraft, currentDraft, isLoading, isResuming]);
-
-  // Only request location if there's no draft and we haven't resumed
-  useEffect(() => {
-    // Wait for loading to complete before deciding what to do
-    if (isLoading) return;
-    if (hasInitialized) return;
-    if (isResuming) return; // Don't request location while resuming
-    if (pendingAddress === undefined) return; // still reading the saved address
-    if (pendingAddress) { setHasInitialized(true); return; }
-    
-    // If there's a pending draft, the resume modal will handle it
-    if (pendingDraft) {
-      setHasInitialized(true);
-      return;
-    }
-    
-    // If there's already a current draft, don't request new location
-    if (currentDraft) {
-      setHasInitialized(true);
-      return;
-    }
-    
-    // Only request new location if there's truly no draft
-    handleRequestLocation();
-    setHasInitialized(true);
-  }, [isLoading, currentDraft, pendingDraft, hasInitialized, isResuming, pendingAddress]);
-
-  useEffect(() => {
-    if (currentDraft) {
-      console.log('[UniversalAdd] Restoring draft:', currentDraft.id, 'status:', currentDraft.status, 'address:', currentDraft.formatted_address);
-      
-      // Restore address data for display FIRST (before setting step)
-      if (currentDraft.address_line1 || currentDraft.city || currentDraft.formatted_address) {
-        setManualAddressData({
-          address1: currentDraft.address_line1 || '',
-          address2: currentDraft.address_line2 || '',
-          city: currentDraft.city || '',
-          state: currentDraft.region || '',
-          zipCode: currentDraft.postal_code || '',
-          country: currentDraft.country || 'USA',
-          formattedAddress: currentDraft.formatted_address || '',
-          latitude: currentDraft.latitude ?? undefined,
-          longitude: currentDraft.longitude ?? undefined,
-        });
-      }
-      
-      // Restore business type / subtype
-      if (currentDraft.content_subtype) {
-        if (['physical', 'service', 'on_the_go'].includes(currentDraft.content_subtype)) {
-          setSelectedBusinessType(currentDraft.content_subtype as any);
-        } else {
-          setSelectedSubtype(currentDraft.content_subtype);
-        }
-      }
-      if (currentDraft.content_type) setSelectedContentType(currentDraft.content_type);
-      
-      // Restore form data
-      if (currentDraft.data) setFormData(currentDraft.data);
-      
-      // Restore photos
-      if (currentDraft.photos && currentDraft.photos.length > 0) setPhotos(currentDraft.photos);
-      
-      // Restore step based on draft status
-      // If we have an address, skip the location step and go to the saved step
-      switch (currentDraft.status) {
-        case 'draft_location': 
-          // If we have an address saved, show confirmation instead of requesting new location
-          setCurrentStep('location'); 
-          break;
-        case 'draft_type_selected': 
-          setCurrentStep('business_type'); 
-          break;
-        case 'draft_subtype_selected': 
-          setCurrentStep('content_type'); 
-          break;
-        case 'draft_details': 
-          setCurrentStep('details'); 
-          break;
-        case 'draft_photos': 
-          setCurrentStep('photos'); 
-          break;
-        case 'draft_review': 
-          setCurrentStep('review'); 
-          break;
-        default:
-          // If status is unknown, use current_step number as fallback
-          if (currentDraft.current_step && currentDraft.current_step >= 1 && currentDraft.current_step <= 7) {
-            const steps = currentDraft.content_subtype === 'service' ? STEPS : STEPS_WITHOUT_SERVICE_LOCATION;
-            const stepIndex = Math.min(currentDraft.current_step - 1, steps.length - 1);
-            setCurrentStep(steps[stepIndex]);
-          }
-          break;
-      }
-    }
-  }, [currentDraft?.id]);
-
-  const handleRequestLocation = async () => {
-    const loc = await requestLocation();
-    if (loc) {
-      await createDraft({
-        latitude: loc.latitude, longitude: loc.longitude,
-        address_line1: loc.address_line1 || undefined,
-        city: loc.city || undefined, region: loc.region || undefined,
-        postal_code: loc.postal_code || undefined, country: loc.country || undefined,
-        formatted_address: loc.formatted_address || undefined,
-      });
-    }
-  };
-
-  // Helper to check if address has a street number
-  const hasStreetNumber = (address: string | null | undefined): boolean => {
-    if (!address) return false;
-    // Check if address starts with a number (street number)
-    // Common patterns: "123 Main St", "1234 Oak Ave", etc.
-    const trimmed = address.trim();
-    return /^\d+\s/.test(trimmed);
-  };
-
-  const handleConfirmLocation = async (confirmed: boolean) => {
-    if (!currentDraft) return;
-    
-    // Check if address is missing street number
-    const addressLine = currentDraft.address_line1 || currentDraft.formatted_address;
-    const isMissingStreetNumber = !hasStreetNumber(addressLine);
-    
-    if (confirmed && isMissingStreetNumber) {
-      // Address is missing street number - force manual entry to complete it
-      Alert.alert(
-        'Address Incomplete',
-        'The address appears to be missing a street number. Please add the complete address.',
-        [{ text: 'OK', onPress: () => setShowManualAddress(true) }]
-      );
-      return;
-    }
-    
-    if (confirmed) {
-      await updateDraft({ status: 'draft_type_selected', current_step: 2 }, true);
-      await goAfterAddress({ latitude: currentDraft.latitude, longitude: currentDraft.longitude, street: currentDraft.address_line1, city: currentDraft.city });
-    } else {
-      // Show manual address entry form
-      setShowManualAddress(true);
-    }
-  };
-
-  // Handle address change from eCard AddressAutocomplete component
-  const handleManualAddressChange = (newAddress: AddressData) => {
-    setManualAddressData(newAddress);
-  };
-
-  // Save manual address and continue to next step
-  const handleSaveManualAddress = async () => {
-    const { address1, city, state } = manualAddressData;
-    if (!address1.trim() || !city.trim() || !state.trim()) {
-      Alert.alert('Required', 'Please enter at least Address, City, and State.');
-      return;
-    }
-    await continueWithAddress(manualAddressData);
-  };
-
-  // Saves the address to the draft (or parks it and opens login), then checks for places already at that address.
-  const continueWithAddress = async (data: AddressData) => {
-    const formatted = [data.address1, data.address2, data.city, data.state, data.zipCode, data.country].filter(Boolean).join(', ');
-    if (!currentDraft) {
-      if (!user) {
-        // Always offer a way forward: keep the address and come straight back here after signing in.
-        await AsyncStorage.setItem(PENDING_ADDRESS_KEY, JSON.stringify(data)).catch(() => {});
-        Alert.alert('Sign in to continue', 'Your address is saved. Sign in and we will pick up right where you left off.', [
-          { text: 'Sign in', onPress: () => navigation.navigate('Login', { returnTo: 'UniversalAdd', returnParams: route.params }) },
-          { text: 'Not now', style: 'cancel' },
-        ]);
-        return;
-      }
-      const draft = await createDraft({
-        latitude: data.latitude ?? null, longitude: data.longitude ?? null,
-        address_line1: data.address1, address_line2: data.address2,
-        city: data.city, region: data.state,
-        postal_code: data.zipCode, country: data.country,
-        formatted_address: formatted,
-      });
-      if (!draft) { Alert.alert('Draft not saved', 'Please try again.'); return; }
-    }
-    // Use geocoded coordinates from the selected address, NOT user's current location
-    await updateDraft({
-      address_line1: data.address1,
-      address_line2: data.address2 || null,
-      city: data.city,
-      region: data.state || null,
-      postal_code: data.zipCode || null,
-      country: data.country || 'USA',
-      formatted_address: formatted,
-      latitude: data.latitude ?? null,
-      longitude: data.longitude ?? null,
-      status: 'draft_type_selected',
-      current_step: 2,
-    }, true);
-    setShowManualAddress(false);
-    setManualAddressData(EMPTY_ADDRESS);
-    await goAfterAddress({ latitude: data.latitude, longitude: data.longitude, street: data.address1, city: data.city });
-  };
-
-  // Next step after an address: "is it one of these?" when places already exist there, otherwise the business type.
-  const goAfterAddress = async (addr: { latitude?: number | null; longitude?: number | null; street?: string | null; city?: string | null }) => {
-    setCheckingExisting(true);
-    const matches = await findPlacesAtAddress(addr);
-    setCheckingExisting(false);
-    if (matches.length > 0) { setExistingMatches(matches); setCurrentStep('existing_places'); }
-    else setCurrentStep('business_type');
-  };
-
-  const chooseExisting = (place: PlaceAtAddress) => {
-    setSelectedExisting(place);
-    setSuggestForm(Object.fromEntries(EDITABLE_PLACE_FIELDS.map(f => [f.key, ((place[f.key] as string | null) || '')])));
-    setSuggestReason('');
-    setCurrentStep('suggest_changes');
-  };
-
-  const handleSubmitSuggestion = async () => {
-    if (!selectedExisting) return;
-    if (!user) { navigation.navigate('Login', { returnTo: 'UniversalAdd', returnParams: route.params }); return; }
-    setSuggestSending(true);
-    try {
-      await submitEditSuggestion({ placeId: selectedExisting.id, userId: user.id, current: selectedExisting, proposed: suggestForm, reason: suggestReason });
-      if (currentDraft) await deleteDraft();
-      const placeId = selectedExisting.id;
-      Alert.alert('Thanks!', 'Your suggested changes were sent. They will show on Tavvy after an admin approves them.', [
-        { text: 'View place', onPress: () => navigation.navigate('PlaceDetails', { placeId }) },
-      ]);
-    } catch (e) { Alert.alert('Not sent', (e as Error).message); }
-    finally { setSuggestSending(false); }
-  };
-
-  const handleCancelManualAddress = () => {
-    setShowManualAddress(false);
-    setManualAddressData({
-      address1: '',
-      address2: '',
-      city: '',
-      state: '',
-      zipCode: '',
-      country: 'USA',
-      formattedAddress: '',
+    let active = true;
+    void AsyncStorage.getItem(DRAFT).then(raw => raw && JSON.parse(raw)).catch(() => null).then(saved => {
+      if (!active) return;
+      if (saved?.form && (saved.universeId || '') === (universeId || '')) { setForm({ ...EMPTY, ...saved.form }); setText(saved.form.address?.label || ''); if (universeId) setStep('where'); }
+      else if (universeId) { setForm({ ...EMPTY, kind: 'place' }); setStep('where'); }
+      setReady(true);
     });
-  };
+    return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { if (ready && resumed && user && kindOf(form.kind) && form.address) setStep(fixing ? 'fix' : 'name');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, resumed, user?.id]);
+  useEffect(() => { if (!ready) return; void (step === 'done' ? AsyncStorage.removeItem(DRAFT) : form.kind ? AsyncStorage.setItem(DRAFT, JSON.stringify({ form, universeId })) : Promise.resolve()).catch(() => {}); }, [form, step, ready, universeId]);
+  useEffect(() => {
+    if (step !== 'where' || text.trim().length < 3 || text === form.address?.label) { setFound([]); setNone(false); return; }
+    const stop = new AbortController(), timer = setTimeout(() => { searchAddress(text, stop.signal).then(list => { setFound(list); setNone(!list.length); }).catch(() => { if (!stop.signal.aborted) { setFound([]); setNone(true); } }); }, 350);
+    return () => { clearTimeout(timer); stop.abort(); };
+  }, [text, step, form.address]);
+  const categories = useMemo(() => {
+    const words = categoryText.trim().toLowerCase();
+    if (words) { const hit = BUSINESS_CATEGORIES.filter(item => `${item} ${word(item)}`.toLowerCase().includes(words)); return [...hit.filter(item => item.toLowerCase().startsWith(words)), ...hit.filter(item => !item.toLowerCase().startsWith(words))].slice(0, 9); }
+    // "Joe's Pizza" already says what it is, so offer that first.
+    const name = ` ${form.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `, guessed = BUSINESS_CATEGORIES.filter(item => item !== 'Other' && name.includes(` ${item.toLowerCase()} `));
+    return [...new Set([...guessed, ...(POPULAR[form.kind] || POPULAR.place)])].slice(0, 8);
+  }, [categoryText, form.name, form.kind, word]);
 
-  const handleSelectBusinessType = async (type: ContentSubtype) => {
-    setSelectedBusinessType(type);
-    
-    // For service businesses, navigate to service_location step to ask about physical location
-    if (type === 'service') {
-      await updateDraft({ content_subtype: type, status: 'draft_type_selected', current_step: 2 }, true);
-      setCurrentStep('service_location');
-      return;
-    }
-    
-    await updateDraft({ content_subtype: type, status: 'draft_subtype_selected', current_step: 3 }, true);
-    setCurrentStep('content_type');
+  const go = (next: Step) => { setProblem(''); setStep(next); };
+  const openPlace = (placeId: string) => navigation.navigate('PlaceDetails', { placeId });
+  const pickKind = (next: Kind) => { update({ kind: next.id, category: next.id === form.kind ? form.category : '' }); setHere([]); go('where'); };
+  const pickAddress = async (address: FoundAddress) => {
+    setText(address.label); setFound([]); setNone(false); setHere([]); update({ address });
+    // Picking a named spot on the map already answers the next question.
+    const named = (known: PlaceAtAddress[]) => { if (address.place && !known.some(item => item.name.toLowerCase() === address.place!.toLowerCase())) setForm(value => ({ ...value, name: value.name || address.place! })); };
+    if (kind?.type !== 'business' || service) { if (kind?.type === 'rv_campground') named([]); go('name'); return; }
+    setChecking(true); const matches = await findPlacesAtAddress({ latitude: address.latitude, longitude: address.longitude, street: address.line1, city: address.city }).catch(() => []);
+    setChecking(false); named(matches); setHere(matches.slice(0, 4)); if (!matches.length) go('name');
   };
-
-  const handleServiceLocationAnswer = async (hasPhysicalLocation: boolean) => {
-    setServiceHasPhysicalLocation(hasPhysicalLocation);
-    
-    if (hasPhysicalLocation) {
-      // They have a physical location - continue with the address already collected
-      await updateDraft({ 
-        content_subtype: 'service', 
-        status: 'draft_subtype_selected', 
-        current_step: 4,
-        data: { ...formData, has_physical_location: true }
-      }, true);
-    } else {
-      // No physical location - clear address and ask for service area
-      await updateDraft({ 
-        content_subtype: 'service', 
-        status: 'draft_subtype_selected', 
-        current_step: 4,
-        latitude: null,
-        longitude: null,
-        address_line1: null,
-        city: null,
-        region: null,
-        postal_code: null,
-        formatted_address: null,
-        data: { ...formData, has_physical_location: false }
-      }, true);
-    }
-    setCurrentStep('content_type');
+  const locate = async () => {
+    setProblem(''); setLocating(true);
+    try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error('denied'); const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), address = await addressAt(coords.latitude, coords.longitude); setLocating(false); void pickAddress(address); }
+    catch { setLocating(false); setProblem('We could not find where you are. Type the address instead.'); }
   };
-
-  const handleSelectContentType = async (type: ContentType, subtype?: ContentSubtype) => {
-    setSelectedContentType(type);
-    if (subtype) setSelectedSubtype(subtype);
-    await updateDraft({
-      content_type: type, content_subtype: subtype || selectedBusinessType || undefined,
-      status: 'draft_details', current_step: 4,
-    }, true);
-    setCurrentStep('details');
+  const signIn = () => navigation.navigate('Login', { returnTo: 'UniversalAdd', returnParams: { ...(route.params || {}), continue: true } });
+  const addPhotos = async () => {
+    setProblem('');
+    try { const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.8, allowsMultipleSelection: true, selectionLimit: 10 - form.photos.length }); if (!result.canceled) setForm(value => ({ ...value, photos: [...value.photos, ...result.assets.map(asset => asset.uri)].slice(0, 10) })); }
+    catch { setProblem('Allow photo access in Settings to add photos.'); }
   };
-
-  const handleUpdateFormData = (key: string, value: any) => {
-    const newData = { ...formData, [key]: value };
-    setFormData(newData);
-    updateDraft({ data: newData });
+  const resume = () => {
+    const draft = drafts.pendingDraft; if (!draft) return;
+    const known = draft.data || {}, subtype = draft.content_subtype || '';
+    const id = QUICK.find(item => item.id === subtype)?.id || KINDS.find(item => item.type === draft.content_type && (item.subtype === subtype || item.type !== 'business'))?.id || (draft.content_type ? 'place' : '');
+    const address = Number.isFinite(draft.latitude as number) && Number.isFinite(draft.longitude as number) ? { line1: draft.address_line1 || '', city: draft.city || '', state: draft.region || '', zip: draft.postal_code || '', country: draft.country || '', label: draft.formatted_address || draft.address_line1 || draft.city || '', latitude: draft.latitude as number, longitude: draft.longitude as number } : null;
+    drafts.resumeDraft(draft); setText(address?.label || '');
+    setForm({ ...EMPTY, kind: id, address, name: known.name || '', category: BUSINESS_CATEGORIES.find(item => item.toLowerCase() === known.tavvy_category) || '', start: known.start_datetime || '', end: known.end_datetime || '', description: known.description || '', phone: known.phone || '', website: known.website || '', email: known.email || '', instagram: known.instagram || '', facebook: known.facebook || '', photos: draft.photos || [] });
+    go(!id ? 'kind' : address ? 'name' : 'where');
   };
-
-  const handleGoToPhotos = async () => {
-    await updateDraft({ data: formData, status: 'draft_photos', current_step: 5 }, true);
-    setCurrentStep('photos');
-  };
-
-  const handleGoToReview = async () => {
-    await updateDraft({ photos, status: 'draft_review', current_step: 6 }, true);
-    setCurrentStep('review');
-  };
-
-  // Photo picker functions
-  // Single function to add photos - iOS will show native action sheet
-  // Launch camera to take a photo
-  const takePhoto = async () => {
+  const submit = async () => {
+    if (!kind || !form.address || working.current) return;
+    if (form.end && form.end <= form.start) { setProblem('The end is before the start.'); return; }
+    if (!user) { signIn(); return; }
+    working.current = true; setBusy(true); setProblem('');
     try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow camera access in Settings.');
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets) {
-        const newPhotos = result.assets.map(asset => asset.uri);
-        const updatedPhotos = [...photos, ...newPhotos].slice(0, 30);
-        setPhotos(updatedPhotos);
-        updateDraft({ photos: updatedPhotos });
-      }
-    } catch (error) {
-      console.error('Error taking photo:', error);
-      Alert.alert('Error', 'Failed to take photo. Please try again.');
-    }
+      const a = form.address, clean = (value: string) => value.trim() || undefined, website = clean(form.website);
+      const location = { latitude: service ? null : a.latitude, longitude: service ? null : a.longitude, address_line1: service ? undefined : clean(a.line1), city: clean(a.city), region: clean(a.state), postal_code: clean(a.zip), country: a.country || 'USA', formatted_address: a.place ? a.label.slice(a.place.length + 2) : a.label };
+      if (!drafts.currentDraft && !await drafts.createDraft(location as any)) throw new Error('draft not saved');
+      const saved = await drafts.updateDraft({ ...location, address_line1: location.address_line1 || null, content_type: kind.type, ...(kind.subtype ? { content_subtype: kind.subtype } : {}), photos: form.photos, cover_photo: form.photos[0] || null, status: 'draft_review', current_step: 6,
+        data: { name: form.name.trim() || kind.label, description: clean(form.description), tavvy_category: kind.id === 'truck' ? 'food truck' : form.category.toLowerCase() || undefined, phone: clean(form.phone), email: clean(form.email), website: website && !/^https?:\/\//i.test(website) ? `https://${website}` : website, instagram: clean(form.instagram), facebook: clean(form.facebook),
+          ...(service ? { has_physical_location: false, service_area: a.label } : {}), ...(kind.type === 'event' ? { start_datetime: form.start, end_datetime: form.end || undefined } : {}) } } as any, true);
+      if ((saved as unknown) === false) throw new Error('draft not saved');
+      const result = await drafts.submitDraft(); if (!result.success) throw new Error(result.error);
+      await AsyncStorage.removeItem(DRAFT).catch(() => {}); go('done');
+      if (result.final_table === 'tavvy_places') { const { data } = await supabase.from('places').select('id').eq('source_type', 'user').eq('source_id', result.final_id).maybeSingle(); if (data?.id) openPlace(data.id); }
+    } catch (failure) { console.warn('[add place]', failure); setProblem('It could not be added. Everything you wrote is still here.'); }
+    finally { working.current = false; setBusy(false); }
   };
-
-  // Pick photos from library
-  const pickFromLibrary = async () => {
-    try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow photo library access in Settings.');
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsMultipleSelection: true,
-        quality: 0.8,
-        selectionLimit: 30 - photos.length,
-      });
-
-      if (!result.canceled && result.assets) {
-        const newPhotos = result.assets.map(asset => asset.uri);
-        const updatedPhotos = [...photos, ...newPhotos].slice(0, 30);
-        setPhotos(updatedPhotos);
-        updateDraft({ photos: updatedPhotos });
-      }
-    } catch (error) {
-      console.error('Error picking photos:', error);
-      Alert.alert('Error', 'Failed to pick photos. Please try again.');
-    }
+  const sendFix = async () => {
+    if (!fixing || working.current) return; if (!user) { signIn(); return; }
+    if (!EDITABLE_PLACE_FIELDS.some(({ key }) => (fixes[key] || '').trim() && (fixes[key] || '').trim() !== String(fixing[key] || '').trim())) { setProblem('Change at least one detail first.'); return; }
+    working.current = true; setBusy(true); setProblem('');
+    try { await submitEditSuggestion({ placeId: fixing.id, userId: user.id, current: fixing, proposed: fixes, reason: fixNote }); await AsyncStorage.removeItem(DRAFT).catch(() => {}); go('fixed'); }
+    catch (failure) { console.warn('[suggest changes]', failure); setProblem('Your changes were not sent. Please try again.'); }
+    finally { working.current = false; setBusy(false); }
   };
+  const leave = () => navigation.canGoBack?.() ? navigation.goBack() : navigation.navigate('Home');
+  const back = () => { if (step === 'fix' || step === 'name') go('where'); else if (step === 'where' && !universeId) go('kind'); else leave(); };
+  const restart = () => { setForm({ ...EMPTY, kind: universeId ? 'place' : '' }); setText(''); setHere([]); setCategoryText(''); setMore(false); go(universeId ? 'where' : 'kind'); };
+  const complete = !!form.address && (quick || !!form.name.trim()) && (!needsCategory || !!form.category) && (kind?.type !== 'event' || !!form.start);
+  const card = (key: string, icon: React.ReactNode, title: string, detail: string, open: () => void) => <TouchableOpacity key={key} accessibilityRole="button" onPress={open} style={[s.card, { backgroundColor: c.panel }]}><View style={[s.square, { backgroundColor: c.tint }]}>{icon}</View><View style={{ flex: 1 }}><Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>{title}</Text>{!!detail && <Text style={{ color: c.muted, fontSize: 15, lineHeight: 20, marginTop: 2 }}>{detail}</Text>}</View><Ionicons name="chevron-forward" size={18} color={c.muted} /></TouchableOpacity>;
+  const glyph = (name: any) => <Ionicons name={name} size={23} color={c.link} />;
+  const more1 = (key: 'phone' | 'website' | 'email' | 'instagram' | 'facebook', label: string, keyboardType: any = 'default') => <Field label={copy(label)} keyboardType={keyboardType} autoCapitalize="none" maxLength={300} value={form[key]} onChangeText={value => update({ [key]: value })} />;
 
-  // Pick from files (uses document picker which can access Files app)
-  const pickFromFiles = async () => {
-    try {
-      // On iOS, launchImageLibraryAsync with certain options can access Files
-      // But for true Files access, we use the same library picker which iOS allows browsing
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsMultipleSelection: true,
-        quality: 0.8,
-        selectionLimit: 30 - photos.length,
-      });
-
-      if (!result.canceled && result.assets) {
-        const newPhotos = result.assets.map(asset => asset.uri);
-        const updatedPhotos = [...photos, ...newPhotos].slice(0, 30);
-        setPhotos(updatedPhotos);
-        updateDraft({ photos: updatedPhotos });
-      }
-    } catch (error) {
-      console.error('Error picking from files:', error);
-      Alert.alert('Error', 'Failed to pick files. Please try again.');
-    }
-  };
-
-  // Show action sheet with Camera, Library, Files options
-  const addPhotos = () => {
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: ['Cancel', 'Take Photo', 'Photo Library', 'Browse Files'],
-          cancelButtonIndex: 0,
-        },
-        (buttonIndex) => {
-          switch (buttonIndex) {
-            case 1:
-              takePhoto();
-              break;
-            case 2:
-              pickFromLibrary();
-              break;
-            case 3:
-              pickFromFiles();
-              break;
-          }
-        }
-      );
-    } else {
-      // Android fallback - show Alert with options
-      Alert.alert(
-        'Add Photos',
-        'Choose an option',
-        [
-          { text: 'Take Photo', onPress: takePhoto },
-          { text: 'Photo Library', onPress: pickFromLibrary },
-          { text: 'Browse Files', onPress: pickFromFiles },
-          { text: 'Cancel', style: 'cancel' },
-        ]
-      );
-    }
-  };
-
-  const removePhoto = (index: number) => {
-    const updatedPhotos = photos.filter((_, i) => i !== index);
-    setPhotos(updatedPhotos);
-    updateDraft({ photos: updatedPhotos });
-  };
-
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    try {
-      const result = await submitDraft();
-      if (result.success) {
-        Alert.alert('🎉 Success!', 'Your place has been added! It will be reviewed by our team.',
-          [{ text: 'Awesome!', onPress: () => navigation.goBack() }]);
-      } else {
-        Alert.alert('Error', result.error || 'Failed to submit. Please try again.');
-      }
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Something went wrong.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleResumeDraft = () => { 
-    setIsResuming(true); // Prevent location request while resuming
-    if (pendingDraft) resumeDraft(pendingDraft); 
-    setShowResumeModal(false); 
-    setHasInitialized(true); // Mark as initialized since we're resuming
-  };
-  const handleDiscardDraft = async () => { if (pendingDraft && !await deleteDraft(pendingDraft.id)) { Alert.alert('Error', 'Could not delete the draft. Please retry.'); return; } setShowResumeModal(false); handleRequestLocation(); };
-  const handleSnoozeDraft = async () => { if (pendingDraft && !await snoozeDraft(24)) return; setShowResumeModal(false); navigation.goBack(); };
-
-  // Determine which steps array to use based on business type
-  const getActiveSteps = useCallback(() => {
-    if (selectedBusinessType === 'service') {
-      return STEPS; // Includes service_location step
-    }
-    return STEPS_WITHOUT_SERVICE_LOCATION;
-  }, [selectedBusinessType]);
-
-  const handleBack = () => {
-    if (currentStep === 'suggest_changes') { setCurrentStep('existing_places'); return; }
-    if (currentStep === 'existing_places') { setCurrentStep('location'); return; }
-    const steps = getActiveSteps();
-    const stepIndex = steps.indexOf(currentStep);
-    if (stepIndex > 0) {
-      setCurrentStep(steps[stepIndex - 1]);
-    } else {
-      Alert.alert('Save Draft?', 'Your progress will be saved and you can continue later.',
-        [
-          { text: 'Discard', style: 'destructive', onPress: () => { if (currentDraft) deleteDraft(); navigation.goBack(); }},
-          { text: 'Save & Exit', onPress: () => navigation.goBack() },
-          { text: 'Cancel', style: 'cancel' },
-        ]
-      );
-    }
-  };
-
-  // Use appropriate steps array based on whether service_location step is needed
-  const activeSteps = useMemo(() => {
-    if (selectedBusinessType === 'service') {
-      return STEPS; // Includes service_location step
-    }
-    return STEPS_WITHOUT_SERVICE_LOCATION;
-  }, [selectedBusinessType]);
-
-  const progress = useMemo(() => ((Math.max(0, activeSteps.indexOf(currentStep)) + 1) / activeSteps.length) * 100, [currentStep, activeSteps]);
-  const stepTitle = useMemo(() => {
-    switch (currentStep) {
-      case 'location': return 'Confirm Location';
-      case 'existing_places': return 'Already on Tavvy?';
-      case 'suggest_changes': return 'Suggest changes';
-      case 'business_type': return 'Business Type';
-      case 'service_location': return 'Physical Location';
-      case 'content_type': return 'What are you adding?';
-      case 'details': return 'Details';
-      case 'photos': return 'Add Photos';
-      case 'review': return 'Review';
-      default: return '';
-    }
-  }, [currentStep]);
-
-  const renderResumeModal = () => (
-    <Modal visible={showResumeModal} transparent animationType="fade">
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <Ionicons name="document-text-outline" size={48} color="#00C2CB" />
-          <Text style={styles.modalTitle}>Continue where you left off?</Text>
-          <Text style={styles.modalDescription}>
-            You have an unfinished draft from {pendingDraft?.updated_at ? new Date(pendingDraft.updated_at).toLocaleDateString() : 'earlier'}.
-          </Text>
-          <TouchableOpacity style={styles.modalButtonPrimary} onPress={handleResumeDraft}>
-            <Text style={styles.modalButtonPrimaryText}>Yes, Continue</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.modalButtonSecondary} onPress={handleDiscardDraft}>
-            <Text style={styles.modalButtonSecondaryText}>No, Start Fresh</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.modalButtonTertiary} onPress={handleSnoozeDraft}>
-            <Text style={styles.modalButtonTertiaryText}>Remind Me Later</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
-  );
-
-  const renderLocationStep = () => (
-    <View style={styles.stepContent}>
-      {showManualAddress ? (
-        // Manual Address Entry with eCard AddressAutocomplete
-        <View style={styles.autocompleteContainer}>
-          <Text style={styles.stepDescription}>Enter the place address</Text>
-          
-          {/* eCard-style Address Autocomplete with all fields */}
-          <ECardAddressAutocomplete
-            value={manualAddressData}
-            onChange={handleManualAddressChange}
-          />
-          
-          {/* Show GPS coordinates from geocoded address (not user location) */}
-          {manualAddressData.latitude && manualAddressData.longitude && (
-            <View style={styles.coordsNote}>
-              <Ionicons name="navigate" size={16} color="#34C759" />
-              <Text style={styles.coordsNoteText}>
-                GPS: {manualAddressData.latitude.toFixed(6)}, {manualAddressData.longitude.toFixed(6)}
-              </Text>
-            </View>
-          )}
-          
-          <View style={styles.manualAddressButtons}>
-            <TouchableOpacity style={styles.cancelButton} onPress={handleCancelManualAddress}>
-              <Text style={styles.cancelButtonText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[
-                styles.saveAddressButton, 
-                (!manualAddressData.address1 || !manualAddressData.city || !manualAddressData.state) && styles.saveAddressButtonDisabled
-              ]} 
-              onPress={handleSaveManualAddress}
-              disabled={!manualAddressData.address1 || !manualAddressData.city || !manualAddressData.state}
-            >
-              <Text style={styles.saveAddressButtonText}>Continue</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      ) : isLoadingLocation || checkingExisting ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#00C2CB" />
-          <Text style={styles.loadingText}>{checkingExisting ? 'Checking this address on Tavvy...' : 'Getting your location...'}</Text>
-        </View>
-      ) : currentDraft?.formatted_address ? (
-        <>
-          <View style={styles.locationCard}>
-            <Ionicons name="location" size={32} color="#00C2CB" />
-            <Text style={styles.locationAddress}>{currentDraft.formatted_address}</Text>
-            <Text style={styles.locationCoords}>({currentDraft.latitude?.toFixed(6)}, {currentDraft.longitude?.toFixed(6)})</Text>
-          </View>
-          {/* Warning if address is missing street number */}
-          {!hasStreetNumber(currentDraft.address_line1 || currentDraft.formatted_address) && (
-            <View style={styles.addressWarning}>
-              <Ionicons name="warning" size={18} color="#F5A623" />
-              <Text style={styles.addressWarningText}>This address may be missing a street number</Text>
-            </View>
-          )}
-          <Text style={styles.confirmQuestion}>Is this the correct address?</Text>
-          <View style={styles.confirmButtons}>
-            <TouchableOpacity style={[styles.confirmButton, styles.confirmButtonYes]} onPress={() => handleConfirmLocation(true)}>
-              <Ionicons name="checkmark" size={24} color="#fff" />
-              <Text style={styles.confirmButtonText}>Yes</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.confirmButton, styles.confirmButtonNo]} onPress={() => handleConfirmLocation(false)}>
-              <Ionicons name="close" size={24} color="#fff" />
-              <Text style={styles.confirmButtonText}>No</Text>
-            </TouchableOpacity>
-          </View>
-        </>
-      ) : (
-        <View style={styles.noLocationContainer}>
-          <Ionicons name="location-outline" size={48} color="#999" />
-          <Text style={styles.noLocationText}>Unable to get location</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={handleRequestLocation}>
-            <Text style={styles.retryButtonText}>Try Again</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.manualEntryLink} onPress={() => setShowManualAddress(true)}>
-            <Text style={styles.manualEntryLinkText}>Enter address manually</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-    </View>
-  );
-
-  const renderBusinessTypeStep = () => (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepDescription}>What type of business is this?</Text>
-      {BUSINESS_TYPES.map((type) => (
-        <TouchableOpacity key={type.id} style={[styles.optionCard, selectedBusinessType === type.id && styles.optionCardSelected]}
-          onPress={() => handleSelectBusinessType(type.id)}>
-          <View style={styles.optionIconContainer}><Ionicons name={type.icon as any} size={28} color="#00C2CB" /></View>
-          <View style={styles.optionContent}>
-            <Text style={styles.optionTitle}>{type.title}</Text>
-            <Text style={styles.optionDescription}>{type.description}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={24} color="#999" />
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-
-  // Service Location Step - asks service businesses if they have a physical location
-  const renderServiceLocationStep = () => (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepDescription}>Do you have a physical location where customers can visit?</Text>
-      <Text style={styles.locationQuestionHint}>For example: an office, storefront, or workshop</Text>
-      
-      <TouchableOpacity style={styles.yesNoButton} onPress={() => handleServiceLocationAnswer(true)}>
-        <View style={styles.yesNoIconContainer}>
-          <Ionicons name="storefront-outline" size={32} color="#34C759" />
-        </View>
-        <View style={styles.yesNoContent}>
-          <Text style={styles.yesNoTitle}>Yes, I have a physical location</Text>
-          <Text style={styles.yesNoDescription}>Customers can visit my business address</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={24} color="#ccc" />
-      </TouchableOpacity>
-      
-      <TouchableOpacity style={styles.yesNoButton} onPress={() => handleServiceLocationAnswer(false)}>
-        <View style={styles.yesNoIconContainer}>
-          <Ionicons name="car-outline" size={32} color="#00C2CB" />
-        </View>
-        <View style={styles.yesNoContent}>
-          <Text style={styles.yesNoTitle}>No, I go to my customers</Text>
-          <Text style={styles.yesNoDescription}>I provide services at customer locations</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={24} color="#ccc" />
-      </TouchableOpacity>
-      
-      <TouchableOpacity style={styles.cancelLink} onPress={() => { setSelectedBusinessType(null); setCurrentStep('business_type'); }}>
-        <Text style={styles.cancelLinkText}>Back to business type</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderContentTypeStep = () => (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepDescription}>What would you like to add?</Text>
-      {CONTENT_TYPES.map((type) => (
-        <View key={type.id}>
-          <TouchableOpacity style={[styles.optionCard, selectedContentType === type.id && styles.optionCardSelected]}
-            onPress={() => type.subtypes ? setSelectedContentType(type.id) : handleSelectContentType(type.id)}>
-            <View style={styles.optionIconContainer}><Ionicons name={type.icon as any} size={28} color="#00C2CB" /></View>
-            <View style={styles.optionContent}>
-              <Text style={styles.optionTitle}>{type.title}</Text>
-              <Text style={styles.optionDescription}>{type.description}</Text>
-            </View>
-            <Ionicons name={type.subtypes ? "chevron-down" : "chevron-forward"} size={24} color="#999" />
-          </TouchableOpacity>
-          {type.subtypes && selectedContentType === type.id && (
-            <View style={styles.subtypeContainer}>
-              {type.subtypes.map((subtype) => (
-                <TouchableOpacity key={subtype.id} style={[styles.subtypeCard, selectedSubtype === subtype.id && styles.subtypeCardSelected]}
-                  onPress={() => handleSelectContentType(type.id, subtype.id)}>
-                  <Ionicons name={subtype.icon as any} size={20} color="#00C2CB" />
-                  <Text style={styles.subtypeTitle}>{subtype.title}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
-      ))}
-    </View>
-  );
-
-  const renderDetailsStep = () => (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepDescription}>Tell us more about this place</Text>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Name *</Text>
-        <TextInput style={styles.input} value={formData.name || ''} onChangeText={(text) => handleUpdateFormData('name', text)}
-          placeholder="Enter name" placeholderTextColor="#999" />
-      </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Category *</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Category" onPress={() => { setCategoryQuery(''); setCategoryPickerOpen(true); }} style={[styles.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
-          <Text style={{ fontSize: 16, color: formData.tavvy_category ? '#333' : '#999', textTransform: formData.tavvy_category ? 'capitalize' : 'none' }}>{formData.tavvy_category || 'Choose a category'}</Text>
-          <Ionicons name="chevron-down" size={18} color="#999" />
-        </TouchableOpacity>
-      </View>
-      <Modal visible={categoryPickerOpen} animationType="slide" onRequestClose={() => setCategoryPickerOpen(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
-            <TextInput autoFocus value={categoryQuery} onChangeText={setCategoryQuery} placeholder="Search categories (e.g. construction, bakery, public restroom)" placeholderTextColor="#999" style={[styles.input, { flex: 1 }]} accessibilityLabel="Search categories" />
-            <TouchableOpacity accessibilityRole="button" onPress={() => setCategoryPickerOpen(false)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: '#00A3AB', fontWeight: '700' }}>Close</Text></TouchableOpacity>
-          </View>
-          <FlatList data={searchBusinessCategories(categoryQuery)} keyExtractor={item => item} keyboardShouldPersistTaps="handled" initialNumToRender={30}
-            renderItem={({ item }) => <TouchableOpacity accessibilityRole="button" onPress={() => { handleUpdateFormData('tavvy_category', item.toLowerCase()); setCategoryPickerOpen(false); }} style={{ paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: '#eee', backgroundColor: formData.tavvy_category === item.toLowerCase() ? '#EFF6FF' : '#fff' }}><Text style={{ fontSize: 16, color: '#111' }}>{item}</Text></TouchableOpacity>}
-            ListEmptyComponent={<Text style={{ padding: 20, color: '#666' }}>No match. Try another word, or pick "Other" and describe it in the details.</Text>} />
-        </SafeAreaView>
-      </Modal>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Description</Text>
-        <TextInput style={[styles.input, styles.inputMultiline]} value={formData.description || ''}
-          onChangeText={(text) => handleUpdateFormData('description', text)} placeholder="Describe this place..."
-          placeholderTextColor="#999" multiline numberOfLines={4} />
-      </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Phone</Text>
-        <TextInput style={styles.input} value={formData.phone || ''} onChangeText={(text) => handleUpdateFormData('phone', text)}
-          placeholder="Phone number" placeholderTextColor="#999" keyboardType="phone-pad" />
-      </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Website</Text>
-        <TextInput style={styles.input} value={formData.website || ''} onChangeText={(text) => handleUpdateFormData('website', text)}
-          placeholder="https://..." placeholderTextColor="#999" keyboardType="url" autoCapitalize="none" />
-      </View>
-      <TouchableOpacity style={styles.nextButton} onPress={handleGoToPhotos}>
-        <Text style={styles.nextButtonText}>Continue</Text>
-        <Ionicons name="arrow-forward" size={20} color="#fff" />
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderPhotosStep = () => (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepDescription}>Add photos to help others find this place</Text>
-      
-      {/* Photo Grid */}
-      {photos.length > 0 && (
-        <View style={styles.photoGrid}>
-          {photos.map((photo, index) => (
-            <View key={index} style={styles.photoItem}>
-              <Image source={{ uri: photo }} style={styles.photoThumbnail} />
-              <TouchableOpacity
-                style={styles.removePhotoButton}
-                onPress={() => removePhoto(index)}
-              >
-                <Ionicons name="close-circle" size={24} color="#FF3B30" />
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
-      )}
-      
-      {/* Add Photos Button */}
-      {photos.length < 30 && (
-        <TouchableOpacity style={styles.addPhotoButtonSingle} onPress={addPhotos}>
-          <Ionicons name="add-circle-outline" size={32} color="#00C2CB" />
-          <Text style={styles.addPhotoText}>Add Photos</Text>
-        </TouchableOpacity>
-      )}
-      
-      <Text style={styles.photoHint}>
-        {photos.length === 0 
-          ? 'Photos are optional but help others discover this place' 
-          : `${photos.length}/30 photos added`}
-      </Text>
-      
-      <TouchableOpacity style={styles.nextButton} onPress={handleGoToReview}>
-        <Text style={styles.nextButtonText}>{photos.length > 0 ? 'Continue' : 'Skip Photos'}</Text>
-        <Ionicons name="arrow-forward" size={20} color="#fff" />
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderReviewStep = () => (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepDescription}>Review your submission</Text>
-      <View style={styles.reviewCard}><Text style={styles.reviewLabel}>Location</Text><Text style={styles.reviewValue}>{currentDraft?.formatted_address || 'Not set'}</Text></View>
-      <View style={styles.reviewCard}><Text style={styles.reviewLabel}>Name</Text><Text style={styles.reviewValue}>{formData.name || 'Not set'}</Text></View>
-      <View style={styles.reviewCard}><Text style={styles.reviewLabel}>Type</Text><Text style={styles.reviewValue}>{selectedContentType} {selectedSubtype ? `(${selectedSubtype})` : ''}</Text></View>
-      {formData.description && <View style={styles.reviewCard}><Text style={styles.reviewLabel}>Description</Text><Text style={styles.reviewValue}>{formData.description}</Text></View>}
-
-      <TouchableOpacity style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]} onPress={handleSubmit} disabled={isSubmitting}>
-        {isSubmitting ? <ActivityIndicator color="#fff" /> : <><Text style={styles.submitButtonText}>Submit</Text><Ionicons name="checkmark-circle" size={20} color="#fff" /></>}
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderExistingPlacesStep = () => (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepDescription}>We already have {existingMatches.length === 1 ? 'a place' : 'places'} at this address. Is yours one of these?</Text>
-      {existingMatches.map(place => (
-        <TouchableOpacity key={place.id} accessibilityRole="button" onPress={() => chooseExisting(place)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#E5E5EA', backgroundColor: '#fff', marginBottom: 10 }}>
-          {place.cover_image_url ? <Image source={{ uri: place.cover_image_url }} style={{ width: 52, height: 52, borderRadius: 10 }} /> : <View style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: '#F0E7F8', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="storefront-outline" size={22} color="#8A05BE" /></View>}
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: '#111' }} numberOfLines={1}>{place.name}</Text>
-            <Text style={{ fontSize: 13, color: '#666', marginTop: 2 }} numberOfLines={1}>{[place.tavvy_category, place.street].filter(Boolean).join(' · ')}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#999" />
-        </TouchableOpacity>
-      ))}
-      <Text style={{ fontSize: 13, color: '#666', marginTop: 4, marginBottom: 12 }}>Pick one to suggest changes to its details (an admin approves them), or continue with a new place.</Text>
-      <TouchableOpacity style={styles.saveAddressButton} onPress={() => setCurrentStep('business_type')} accessibilityRole="button">
-        <Text style={styles.saveAddressButtonText}>No, this is a new place</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderSuggestChangesStep = () => selectedExisting && (
-    <View style={styles.stepContent}>
-      <Text style={styles.stepDescription}>Update what is wrong or missing for {selectedExisting.name}. Changes go live after an admin approves them.</Text>
-      {EDITABLE_PLACE_FIELDS.map(field => (
-        <View key={field.key} style={{ marginBottom: 12 }}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: '#333', marginBottom: 6 }}>{field.label}</Text>
-          <TextInput value={suggestForm[field.key] || ''} onChangeText={v => setSuggestForm(old => ({ ...old, [field.key]: v }))} placeholder={field.label} placeholderTextColor="#999" autoCapitalize={field.key === 'website' ? 'none' : 'words'} keyboardType={field.key === 'phone' ? 'phone-pad' : field.key === 'website' ? 'url' : 'default'} style={{ borderWidth: 1, borderColor: '#E5E5EA', borderRadius: 10, padding: 12, fontSize: 15, color: '#111', backgroundColor: '#fff' }} accessibilityLabel={field.label} />
-        </View>
-      ))}
-      <Text style={{ fontSize: 13, fontWeight: '600', color: '#333', marginBottom: 6 }}>Anything the admin should know? (optional)</Text>
-      <TextInput value={suggestReason} onChangeText={setSuggestReason} placeholder="e.g. They moved, new phone number, closed on Mondays" placeholderTextColor="#999" multiline maxLength={500} style={{ minHeight: 70, borderWidth: 1, borderColor: '#E5E5EA', borderRadius: 10, padding: 12, fontSize: 15, color: '#111', backgroundColor: '#fff', textAlignVertical: 'top' }} accessibilityLabel="Reason" />
-      <View style={[styles.manualAddressButtons, { marginTop: 18 }]}>
-        <TouchableOpacity style={styles.cancelButton} onPress={() => setCurrentStep('existing_places')} accessibilityRole="button"><Text style={styles.cancelButtonText}>Back</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.saveAddressButton, suggestSending && styles.saveAddressButtonDisabled]} onPress={handleSubmitSuggestion} disabled={suggestSending} accessibilityRole="button">
-          {suggestSending ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveAddressButtonText}>Send suggestion</Text>}
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  const renderCurrentStep = () => {
-    switch (currentStep) {
-      case 'location': return renderLocationStep();
-      case 'existing_places': return renderExistingPlacesStep();
-      case 'suggest_changes': return renderSuggestChangesStep();
-      case 'business_type': return renderBusinessTypeStep();
-      case 'service_location': return renderServiceLocationStep();
-      case 'content_type': return renderContentTypeStep();
-      case 'details': return renderDetailsStep();
-      case 'photos': return renderPhotosStep();
-      case 'review': return renderReviewStep();
-      default: return null;
-    }
-  };
-
-  return (
-    <SafeAreaView style={styles.container}>
-      {renderResumeModal()}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.headerButton}><Ionicons name="arrow-back" size={24} color="#333" /></TouchableOpacity>
-        <Text style={styles.headerTitle}>{stepTitle}</Text>
-        <View style={styles.headerRight}>
-          {isSaving && <ActivityIndicator size="small" color="#00C2CB" />}
-          {!isOnline && <View style={styles.offlineBadge}><Ionicons name="cloud-offline" size={16} color="#F5A623" /></View>}
-        </View>
-      </View>
-      <View style={styles.progressContainer}>
-        <View style={styles.progressBar}><View style={[styles.progressFill, { width: `${progress}%` }]} /></View>
-        <Text style={styles.progressText}>Step {activeSteps.indexOf(currentStep) + 1} of {activeSteps.length}</Text>
-      </View>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.content}>
-        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {renderCurrentStep()}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
+  if (!ready) return <StepScreen step={0} of={0} onClose={leave}><ActivityIndicator color={c.accent} style={{ marginTop: 60 }} /></StepScreen>;
+  if (step === 'done') return <StepScreen step={0} of={0} onClose={leave}><Done title={copy('It is on Tavvy')} detail={copy('Thank you. You just helped the next person who looks for it.')} button={copy('Add another')} onPress={restart} /></StepScreen>;
+  if (step === 'fixed' && fixing) return <StepScreen step={0} of={0} onClose={leave}><Done title={copy('Thanks, your changes were sent')} detail={copy('They will show on Tavvy after a quick check.')} button={copy('Open the place')} onPress={() => openPlace(fixing.id)} /><Quiet text={copy('Add another')} onPress={restart} /></StepScreen>;
+  return <StepScreen step={step === 'kind' ? 1 : step === 'name' ? 3 : 2} of={3} onBack={back} onClose={leave} scrollKey={step}>
+    {step === 'kind' && <><Title>{copy('What are you adding?')}</Title>
+      {kind && (form.name || form.address) ? card('go', glyph(kind.icon), copy('Finish what you started'), form.name || form.address?.label || '', () => go(form.address ? 'name' : 'where')) : drafts.pendingDraft && card('old', glyph('navigate-outline'), copy('Finish what you started'), drafts.pendingDraft.data?.name || drafts.pendingDraft.formatted_address || '', resume)}
+      {KINDS.map(item => card(item.id, glyph(item.icon), copy(item.label), item.hint ? copy(item.hint) : '', () => pickKind(item)))}
+      <Heading>{copy('Something quick')}</Heading><Chips>{QUICK.map(item => <Chip key={item.id} text={copy(item.label)} onPress={() => pickKind(item)} />)}</Chips></>}
+    {step === 'where' && kind && <><Title kicker={universeName || copy(kind.label)}>{copy('Where is it?')}</Title>
+      <Field accessibilityLabel={copy(service ? 'City or ZIP code' : 'Street address or place')} placeholder={copy(service ? 'City or ZIP code' : 'Street address or place')} autoCorrect={false} value={text} onChangeText={value => { setText(value); setHere([]); if (form.address) update({ address: null }); }} />
+      {!text && <Row icon="navigate-outline" text={copy(locating ? 'Loading…' : 'Use where I am now')} onPress={() => { if (!locating) void locate(); }} />}
+      {found.map(item => <Row key={item.label} icon="location-outline" text={item.label} onPress={() => void pickAddress(item)} />)}
+      {none && <Hint>{copy('Nothing found. Try the street and city.')}</Hint>}{checking && <ActivityIndicator color={c.accent} />}{!!problem && <Note>{copy(problem)}</Note>}
+      {!!here.length && <><Heading>{copy('Already on Tavvy here')}</Heading>{here.map(place => <View key={place.id}>{card(place.id, place.cover_image_url ? <Image source={{ uri: place.cover_image_url }} style={s.photo} /> : glyph('storefront-outline'), place.name, place.street || place.city || '', () => openPlace(place.id))}<Quiet text={copy('Fix details')} onPress={() => { setFixing(place); setFixes(Object.fromEntries(EDITABLE_PLACE_FIELDS.map(({ key }) => [key, String(place[key] || '')]))); setFixNote(''); go('fix'); }} /></View>)}</>}
+      {form.address && !checking && <Main text={copy(here.length ? 'No, it is a new place' : 'Continue')} onPress={() => go('name')} />}</>}
+    {step === 'name' && kind && <><Title kicker={form.address?.label}>{quick ? copy(kind.label) : copy('What is it called?')}</Title>
+      <Field accessibilityLabel={copy(quick ? 'Name (optional)' : 'What is it called?')} placeholder={copy(quick ? 'Name (optional)' : 'Name')} maxLength={160} value={form.name} onChangeText={name => update({ name })} />
+      {kind.type === 'event' && <><WhenField label={copy('When does it start?')} value={form.start} onChange={start => update({ start })} />{!!form.start && <WhenField label={copy('When does it end? (optional)')} value={form.end} from={form.start} onChange={end => update({ end })} />}</>}
+      {needsCategory && <><Heading>{copy('What kind of place is it?')}</Heading>{form.category ? <Chips><Chip on text={`${word(form.category)}  ×`} onPress={() => update({ category: '' })} /></Chips> : <><Field accessibilityLabel={copy('What kind of place is it?')} placeholder={copy('Pizza, dentist, playground…')} autoCorrect={false} value={categoryText} onChangeText={setCategoryText} /><Chips>{categories.map(item => <Chip key={item} text={word(item)} onPress={() => { update({ category: item }); setCategoryText(''); }} />)}{!categories.length && <Chip text={copy('Something else')} onPress={() => { update({ category: 'Other' }); setCategoryText(''); }} />}</Chips></>}</>}
+      <Heading>{copy('Photos')}</Heading><View style={s.photos}>{form.photos.map(uri => <View key={uri} style={s.shot}><Image source={{ uri }} style={s.fill} /><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Remove photo')} onPress={() => update({ photos: form.photos.filter(item => item !== uri) })} style={s.remove}><Ionicons name="close" size={18} color="#fff" /></TouchableOpacity></View>)}{form.photos.length < 10 && <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Add photos')} onPress={() => void addPhotos()} style={[s.shot, s.add, { borderColor: c.muted + '66' }]}><Ionicons name="add" size={28} color={c.link} /></TouchableOpacity>}</View>
+      {!more ? <Quiet text={copy('More details (optional)')} onPress={() => setMore(true)} /> : <><Heading>{copy('More details (optional)')}</Heading><Field label={copy('Description')} multiline maxLength={2000} value={form.description} onChangeText={description => update({ description })} />{kind.type === 'business' && <>{more1('phone', 'Phone', 'phone-pad')}{more1('website', 'Website', 'url')}{more1('email', 'Email', 'email-address')}{more1('instagram', 'Instagram')}{more1('facebook', 'Facebook')}</>}</>}
+      {!!problem && <Note>{copy(problem)}</Note>}<Main text={copy(busy ? 'Saving…' : user ? 'Add to Tavvy' : 'Sign in and add it')} disabled={!complete || busy} onPress={() => void submit()} /></>}
+    {step === 'fix' && fixing && <><Title kicker={fixing.name}>{copy('Fix details')}</Title>{EDITABLE_PLACE_FIELDS.map(({ key, label }) => <Field key={key} label={copy(label)} maxLength={300} keyboardType={key === 'phone' ? 'phone-pad' : 'default'} value={fixes[key] || ''} onChangeText={value => setFixes(old => ({ ...old, [key]: value }))} />)}
+      <Field label={copy('Anything else we should know?')} multiline maxLength={500} value={fixNote} onChangeText={setFixNote} />{!!problem && <Note>{copy(problem)}</Note>}<Main text={copy(busy ? 'Sending…' : 'Send changes')} disabled={busy} onPress={() => void sendFix()} /></>}
+  </StepScreen>;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  headerButton: { padding: 8 },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: '#333' },
-  headerRight: { flexDirection: 'row', alignItems: 'center', width: 40 },
-  offlineBadge: { marginLeft: 8 },
-  progressContainer: { paddingHorizontal: 16, paddingVertical: 8 },
-  progressBar: { height: 4, backgroundColor: '#eee', borderRadius: 2 },
-  progressFill: { height: '100%', backgroundColor: '#00C2CB', borderRadius: 2 },
-  progressText: { fontSize: 12, color: '#999', marginTop: 4, textAlign: 'right' },
-  content: { flex: 1 },
-  scrollView: { flex: 1 },
-  scrollContent: { padding: 16 },
-  stepContent: { flex: 1 },
-  stepDescription: { fontSize: 16, color: '#666', marginBottom: 24 },
-  loadingContainer: { alignItems: 'center', paddingVertical: 60 },
-  loadingText: { fontSize: 16, color: '#666', marginTop: 16 },
-  locationCard: { backgroundColor: '#f8f9fa', borderRadius: 16, padding: 24, alignItems: 'center', marginBottom: 24 },
-  locationAddress: { fontSize: 18, fontWeight: '600', color: '#333', textAlign: 'center', marginTop: 12 },
-  locationCoords: { fontSize: 12, color: '#999', marginTop: 4 },
-  addressWarning: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF3E0', borderRadius: 8, padding: 12, marginBottom: 16, gap: 8 },
-  addressWarningText: { fontSize: 14, color: '#E65100', flex: 1 },
-  confirmQuestion: { fontSize: 20, fontWeight: '600', color: '#333', textAlign: 'center', marginBottom: 24 },
-  confirmButtons: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
-  confirmButton: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 32, borderRadius: 12, gap: 8 },
-  confirmButtonYes: { backgroundColor: '#34C759' },
-  confirmButtonNo: { backgroundColor: '#FF3B30' },
-  confirmButtonText: { fontSize: 18, fontWeight: '600', color: '#fff' },
-  noLocationContainer: { alignItems: 'center', paddingVertical: 60 },
-  noLocationText: { fontSize: 16, color: '#999', marginTop: 12 },
-  retryButton: { marginTop: 16, paddingVertical: 12, paddingHorizontal: 24, backgroundColor: '#00C2CB', borderRadius: 8 },
-  retryButtonText: { color: '#fff', fontWeight: '600' },
-  optionCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 2, borderColor: 'transparent' },
-  optionCardSelected: { borderColor: '#00C2CB', backgroundColor: '#f0f7ff' },
-  optionIconContainer: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#e8f4ff', alignItems: 'center', justifyContent: 'center' },
-  optionContent: { flex: 1, marginLeft: 12 },
-  optionTitle: { fontSize: 16, fontWeight: '600', color: '#333' },
-  optionDescription: { fontSize: 14, color: '#666', marginTop: 2 },
-  subtypeContainer: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12, marginLeft: 16 },
-  subtypeCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, marginRight: 8, marginBottom: 8, borderWidth: 1, borderColor: '#eee' },
-  subtypeCardSelected: { borderColor: '#00C2CB', backgroundColor: '#e8f4ff' },
-  subtypeTitle: { fontSize: 14, color: '#333', marginLeft: 6 },
-  inputGroup: { marginBottom: 20 },
-  inputLabel: { fontSize: 14, fontWeight: '600', color: '#333', marginBottom: 8 },
-  input: { backgroundColor: '#f8f9fa', borderRadius: 12, padding: 16, fontSize: 16, color: '#333', borderWidth: 1, borderColor: '#eee' },
-  inputMultiline: { height: 100, textAlignVertical: 'top' },
-  nextButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#00C2CB', borderRadius: 12, paddingVertical: 16, marginTop: 24, gap: 8 },
-  nextButtonText: { fontSize: 18, fontWeight: '600', color: '#fff' },
-  photoButtonsRow: { flexDirection: 'row', gap: 16, marginTop: 16 },
-  addPhotoButton: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8f9fa', borderRadius: 12, padding: 24, borderWidth: 2, borderColor: '#ddd', borderStyle: 'dashed' },
-  addPhotoButtonSingle: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8f9fa', borderRadius: 12, padding: 32, marginTop: 16, borderWidth: 2, borderColor: '#00C2CB', borderStyle: 'dashed' },
-  addPhotoText: { fontSize: 16, color: '#00C2CB', marginTop: 8, fontWeight: '600' },
-  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 },
-  photoItem: { position: 'relative', width: (SCREEN_WIDTH - 80) / 3, height: (SCREEN_WIDTH - 80) / 3 },
-  photoThumbnail: { width: '100%', height: '100%', borderRadius: 8 },
-  removePhotoButton: { position: 'absolute', top: -8, right: -8, backgroundColor: '#fff', borderRadius: 12 },
-  photoHint: { fontSize: 14, color: '#999', textAlign: 'center', marginTop: 16 },
-  reviewCard: { backgroundColor: '#f8f9fa', borderRadius: 12, padding: 16, marginBottom: 12 },
-  reviewLabel: { fontSize: 12, color: '#999', marginBottom: 4 },
-  reviewValue: { fontSize: 16, color: '#333' },
-  tapsPreview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff8e1', borderRadius: 12, padding: 16, marginVertical: 24, gap: 8 },
-  tapsText: { fontSize: 16, fontWeight: '600', color: '#f59e0b' },
-  submitButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#34C759', borderRadius: 12, paddingVertical: 16, gap: 8 },
-  submitButtonDisabled: { opacity: 0.6 },
-  submitButtonText: { fontSize: 18, fontWeight: '600', color: '#fff' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
-  modalContent: { backgroundColor: '#fff', borderRadius: 20, padding: 24, width: SCREEN_WIDTH - 48, alignItems: 'center' },
-  modalTitle: { fontSize: 20, fontWeight: '700', color: '#333', marginTop: 16 },
-  modalDescription: { fontSize: 16, color: '#666', textAlign: 'center', marginTop: 8, marginBottom: 24 },
-  modalButtonPrimary: { backgroundColor: '#00C2CB', borderRadius: 12, paddingVertical: 14, paddingHorizontal: 32, width: '100%', alignItems: 'center', marginBottom: 12 },
-  modalButtonPrimaryText: { fontSize: 16, fontWeight: '600', color: '#fff' },
-  modalButtonSecondary: { backgroundColor: '#f8f9fa', borderRadius: 12, paddingVertical: 14, paddingHorizontal: 32, width: '100%', alignItems: 'center', marginBottom: 12 },
-  modalButtonSecondaryText: { fontSize: 16, fontWeight: '600', color: '#333' },
-  modalButtonTertiary: { paddingVertical: 12 },
-  modalButtonTertiaryText: { fontSize: 14, color: '#999' },
-  // Autocomplete styles
-  autocompleteContainer: { flex: 1 },
-  selectedAddressCard: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: '#f0fff4', borderRadius: 12, padding: 16, marginTop: 16, gap: 12 },
-  selectedAddressDetails: { flex: 1 },
-  selectedAddressText: { fontSize: 16, fontWeight: '600', color: '#333' },
-  selectedAddressSubtext: { fontSize: 14, color: '#666', marginTop: 4 },
-  selectedAddressCoords: { fontSize: 12, color: '#00C2CB', marginTop: 4 },
-  address2Container: { marginTop: 16 },
-  address2Label: { fontSize: 14, fontWeight: '500', color: '#666', marginBottom: 8 },
-  address2Input: { backgroundColor: '#f8f9fa', borderRadius: 12, padding: 16, fontSize: 16, color: '#333', borderWidth: 1, borderColor: '#ddd' },
-  coordsNote: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f9ff', borderRadius: 8, padding: 12, marginTop: 16, gap: 8 },
-  coordsNoteText: { fontSize: 12, color: '#00C2CB' },
-  manualAddressButtons: { flexDirection: 'row', gap: 12, marginTop: 24 },
-  cancelButton: { flex: 1, backgroundColor: '#f8f9fa', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  cancelButtonText: { fontSize: 16, fontWeight: '600', color: '#666' },
-  saveAddressButton: { flex: 2, backgroundColor: '#00C2CB', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  saveAddressButtonDisabled: { opacity: 0.5 },
-  saveAddressButtonText: { fontSize: 16, fontWeight: '600', color: '#fff' },
-  manualEntryLink: { marginTop: 16, alignItems: 'center' },
-  manualEntryLinkText: { fontSize: 14, color: '#00C2CB', textDecorationLine: 'underline' },
-  // Service location step styles
-  locationQuestionHint: { fontSize: 14, color: '#666', marginBottom: 24, textAlign: 'center' },
-  yesNoButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderRadius: 16, padding: 20, marginBottom: 16, gap: 16 },
-  yesNoIconContainer: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 2 },
-  yesNoContent: { flex: 1 },
-  yesNoTitle: { fontSize: 17, fontWeight: '600', color: '#333' },
-  yesNoDescription: { fontSize: 14, color: '#666', marginTop: 4 },
-  cancelLink: { alignItems: 'center', marginTop: 24, paddingVertical: 12 },
-  cancelLinkText: { fontSize: 14, color: '#00C2CB' },
-});
+const s = StyleSheet.create({ card: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 9 }, square: { width: 46, height: 46, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, photo: { width: 46, height: 46 }, photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, shot: { width: 92, height: 92, borderRadius: 18, overflow: 'hidden' }, fill: { width: '100%', height: '100%' }, add: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' }, remove: { position: 'absolute', top: 5, right: 5, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(0,0,0,.6)', alignItems: 'center', justifyContent: 'center' } });

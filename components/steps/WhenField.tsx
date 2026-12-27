@@ -1,0 +1,28 @@
+/** A date and a time, picked by tapping. No native module needed. */
+import React, { useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useReleaseCopy } from '../../hooks/useReleaseCopy';
+import { useStepColors } from './StepScreen';
+
+const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+export default function WhenField({ label, value, from, onChange }: { label: string; value: string; from?: string; onChange: (iso: string) => void }) {
+  const c = useStepColors(), copy = useReleaseCopy(), { i18n } = useTranslation(), locale = i18n.language || 'en', picked = value ? new Date(value) : null, first = day(from ? new Date(from) : new Date());
+  const [open, setOpen] = useState(false), [month, setMonth] = useState(() => { const start = picked || first; return new Date(start.getFullYear(), start.getMonth(), 1); }), times = useRef<ScrollView>(null);
+  const minutes = picked ? picked.getHours() * 60 + picked.getMinutes() : 18 * 60, blanks = month.getDay(), count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  useEffect(() => { if (open && picked) { const timer = setTimeout(() => times.current?.scrollTo({ x: Math.max(0, minutes / 30 * 97 - 120), animated: false }), 60); return () => clearTimeout(timer); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, !!picked]);
+  const set = (date: Date, at: number) => onChange(new Date(date.getFullYear(), date.getMonth(), date.getDate(), Math.floor(at / 60), at % 60).toISOString());
+  const turn = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1)), before = month <= first;
+  return <View style={{ marginBottom: 16 }}><Text style={[s.label, { color: c.text }]}>{label}</Text>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[s.field, { backgroundColor: c.panel }]}><Ionicons name="calendar-outline" size={20} color={c.muted} /><Text style={{ flex: 1, fontSize: 17, color: picked ? c.text : c.muted }}>{picked ? picked.toLocaleString(locale, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : copy('Pick a day')}</Text><Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} /></TouchableOpacity>
+    {open && <View style={[s.panel, { backgroundColor: c.panel }]}>
+      <View style={s.top}><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Previous month')} disabled={before} onPress={() => turn(-1)} style={[s.arrow, before && { opacity: 0.25 }]}><Ionicons name="chevron-back" size={20} color={c.text} /></TouchableOpacity><Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>{month.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Next month')} onPress={() => turn(1)} style={s.arrow}><Ionicons name="chevron-forward" size={20} color={c.text} /></TouchableOpacity></View>
+      <View style={s.days}>{Array.from({ length: 7 }, (_, n) => <Text key={'w' + n} style={[s.cell, { color: c.muted, fontSize: 13, height: 24, textAlign: 'center' }]}>{new Date(2026, 1, 1 + n).toLocaleDateString(locale, { weekday: 'narrow' })}</Text>)}{Array.from({ length: blanks }, (_, n) => <View key={'b' + n} style={s.cell} />)}{Array.from({ length: count }, (_, n) => { const date = new Date(month.getFullYear(), month.getMonth(), n + 1), off = date < first, on = !!picked && day(picked).getTime() === date.getTime(); return <TouchableOpacity key={n} accessibilityRole="button" accessibilityLabel={date.toLocaleDateString(locale, { month: 'long', day: 'numeric' })} accessibilityState={{ selected: on, disabled: off }} disabled={off} onPress={() => set(date, minutes)} style={s.cell}><View style={[s.number, on && { backgroundColor: c.accent }]}><Text style={{ fontSize: 17, color: on ? '#fff' : c.text, opacity: off ? 0.3 : 1 }}>{n + 1}</Text></View></TouchableOpacity>; })}</View>
+      {picked && <ScrollView ref={times} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 9, paddingTop: 12 }}>{Array.from({ length: 48 }, (_, n) => { const on = minutes === n * 30, text = new Date(2026, 0, 1, Math.floor(n / 2), (n % 2) * 30).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }); return <TouchableOpacity key={n} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => set(picked, n * 30)} style={[s.time, { backgroundColor: on ? c.accent : c.soft }]}><Text style={{ color: on ? '#fff' : c.text, fontSize: 16 }}>{text}</Text></TouchableOpacity>; })}</ScrollView>}
+    </View>}
+  </View>;
+}
+const s = StyleSheet.create({ label: { fontSize: 15, fontWeight: '600', marginBottom: 7 }, field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, borderRadius: 18, paddingHorizontal: 16 }, panel: { borderRadius: 22, padding: 12, marginTop: 9 }, top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }, arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, days: { flexDirection: 'row', flexWrap: 'wrap' }, cell: { width: '14.285%', height: 44, alignItems: 'center', justifyContent: 'center' }, number: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }, time: { width: 88, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' } });
