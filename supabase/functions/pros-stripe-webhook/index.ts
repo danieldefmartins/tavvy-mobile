@@ -130,7 +130,7 @@ serve(async (req) => {
             stripe_customer_id: customerId,
             status: "active",
             tier: "early_adopter",
-            price_per_year: 99.00,
+            price_per_year: (subscription.items.data[0]?.price.unit_amount ?? 19900) / 100,
             start_date: new Date(subscription.current_period_start * 1000).toISOString(),
             end_date: endDate,
           });

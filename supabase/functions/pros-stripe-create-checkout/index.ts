@@ -37,13 +37,14 @@ serve(async (req) => {
       payment_method_types: ['card'],
       line_items: [
         {
-          price: Deno.env.get('STRIPE_PRICE_INTRO'),
+          // $199 a year, the same as the App Store. People already paying keep the price they signed up for.
+          price_data: { currency: 'usd', unit_amount: 19900, recurring: { interval: 'year' }, product_data: { name: 'Tavvy Pros' } },
           quantity: 1,
         },
       ],
       mode: 'subscription',
-      success_url: `https://app.tavvy.com/pro/dashboard?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `https://app.tavvy.com/pro/paywall`,
+      success_url: `https://tavvy.com/app/pros/dashboard?paid=1`,
+      cancel_url: `https://tavvy.com/app/pros/dashboard`,
       client_reference_id: user.id,
       subscription_data: {
         trial_period_days: 14,
@@ -54,7 +55,7 @@ serve(async (req) => {
     });
 
     return new Response(
-      JSON.stringify({ sessionId: session.id }),
+      JSON.stringify({ sessionId: session.id, url: session.url }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
