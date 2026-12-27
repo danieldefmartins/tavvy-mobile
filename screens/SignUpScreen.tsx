@@ -24,27 +24,20 @@ export default function SignUpScreen({ navigation, route }: any) {
   const { theme, isDark } = useThemeContext();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const ownerContext = route?.params?.context === 'restaurant' || route?.params?.returnTo === 'ClaimBusiness' || route?.params?.returnTo === 'RestaurantWorkspace';
 
   const handleSignUp = async () => {
     // Validation
-    if (!email.trim() || !password.trim() || !displayName.trim()) {
-      Alert.alert('Error', 'Please fill in all required fields');
+    if (!email.trim() || !password.trim()) {
+      Alert.alert('Error', 'Enter your email and password');
       return;
     }
 
     if (password.length < 6) {
       Alert.alert('Error', 'Password must be at least 6 characters long');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match');
       return;
     }
 
@@ -111,7 +104,7 @@ export default function SignUpScreen({ navigation, route }: any) {
         {/* Form */}
         <View style={styles.form}>
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, dynamicStyles.label]}>Display Name *</Text>
+            <Text style={[styles.label, dynamicStyles.label]}>Display Name (optional)</Text>
             <TextInput
               style={[styles.input, dynamicStyles.input]}
               placeholder="How should we call you?"
@@ -123,7 +116,7 @@ export default function SignUpScreen({ navigation, route }: any) {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, dynamicStyles.label]}>Email *</Text>
+            <Text style={[styles.label, dynamicStyles.label]}>Email</Text>
             <TextInput
               style={[styles.input, dynamicStyles.input]}
               placeholder="your@email.com"
@@ -137,7 +130,7 @@ export default function SignUpScreen({ navigation, route }: any) {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, dynamicStyles.label]}>Password *</Text>
+            <Text style={[styles.label, dynamicStyles.label]}>Password</Text>
             <View style={styles.passwordContainer}>
               <TextInput
                 style={[styles.input, styles.passwordInput, dynamicStyles.input]}
@@ -154,31 +147,6 @@ export default function SignUpScreen({ navigation, route }: any) {
               >
                 <Ionicons
                   name={showPassword ? 'eye-off' : 'eye'}
-                  size={20}
-                  color={theme.textSecondary}
-                />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={[styles.label, dynamicStyles.label]}>Confirm Password *</Text>
-            <View style={styles.passwordContainer}>
-              <TextInput
-                style={[styles.input, styles.passwordInput, dynamicStyles.input]}
-                placeholder="Re-enter your password"
-                placeholderTextColor={theme.textTertiary}
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                secureTextEntry={!showConfirmPassword}
-                autoCapitalize="none"
-              />
-              <TouchableOpacity
-                style={styles.eyeIcon}
-                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-              >
-                <Ionicons
-                  name={showConfirmPassword ? 'eye-off' : 'eye'}
                   size={20}
                   color={theme.textSecondary}
                 />
