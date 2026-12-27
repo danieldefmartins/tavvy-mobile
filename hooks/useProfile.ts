@@ -12,7 +12,6 @@ import {
   upsertProfile,
   updateProfile,
   uploadAvatar,
-  getUserStats,
   isUsernameAvailable,
 } from '../lib/profileService';
 
@@ -20,10 +19,6 @@ export interface ProfileState {
   profile: UserProfile | null;
   loading: boolean;
   error: string | null;
-  stats: {
-    reviews: number;
-    savedPlaces: number;
-  };
 }
 
 export function useProfile() {
@@ -32,10 +27,9 @@ export function useProfile() {
     profile: null,
     loading: true,
     error: null,
-    stats: { reviews: 0, savedPlaces: 0 },
   });
 
-  // Fetch profile and stats
+  // Fetch profile
   const fetchProfile = useCallback(async () => {
     if (!user?.id) {
       setState(prev => ({ ...prev, loading: false, profile: null }));
@@ -45,16 +39,12 @@ export function useProfile() {
     try {
       setState(prev => ({ ...prev, loading: true, error: null }));
 
-      const [profile, stats] = await Promise.all([
-        getProfile(user.id),
-        getUserStats(user.id),
-      ]);
+      const profile = await getProfile(user.id);
 
       setState({
         profile,
         loading: false,
         error: null,
-        stats,
       });
     } catch (error: any) {
       setState(prev => ({

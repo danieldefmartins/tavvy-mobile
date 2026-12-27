@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { useReviewWord } from '../hooks/useCatalogCopy';
 import { useThemeContext } from '../contexts/ThemeContext';
 import type { AnswerFact, AnswerFactKind, AnswerNeed, PlaceAnswer } from '../lib/placeAnswer';
 import type { ReviewTileKey, ReviewTopic } from '../lib/placeReviewSummary';
@@ -21,7 +22,7 @@ export interface PlaceAnswerProps {
 /** What a place is about, and whether it suits you. Mirrors web components/PlaceAnswerView.tsx. */
 export default function PlaceAnswerView({ answer, variant, onOpen, action }: PlaceAnswerProps) {
   const { isDark } = useThemeContext();
-  const copy = useReleaseCopy();
+  const copy = useReleaseCopy(), spoken = useReviewWord();
   const { i18n } = useTranslation('translation');
   const [wanted, setWanted] = useState<string[] | null>(null);
   const c = isDark ? DARK : LIGHT;
@@ -31,16 +32,16 @@ export default function PlaceAnswerView({ answer, variant, onOpen, action }: Pla
   // The sentence is English grammar; other languages lead with the three facts.
   const sentence = english ? answer.sentence : undefined;
   const people = answer.people === 1 ? copy('1 person in the last 6 months') : fill('{{count}} people in the last 6 months', { count: answer.people });
-  const said = (topic: ReviewTopic) => fill('{{count}} of {{total}} said “{{word}}”', { count: topic.count, total: answer.people, word: topic.label });
+  const said = (topic: ReviewTopic) => fill('{{count}} of {{total}} said “{{word}}”', { count: topic.count, total: answer.people, word: spoken(topic.label) });
   const tone: Record<AnswerFactKind, { soft: string; strong: string }> = { known: { soft: c.knownSoft, strong: c.known }, feels: { soft: c.feelsSoft, strong: c.feels }, care: { soft: c.careSoft, strong: c.care } };
 
   const fact = ({ kind, section, topic }: AnswerFact) => {
-    const label = `${copy(TITLE[kind])}: ${topic.label}. ${said(topic)}`;
+    const label = `${copy(TITLE[kind])}: ${spoken(topic.label)}. ${said(topic)}`;
     const inner = card
-      ? <><Ionicons name={ICON[kind]} size={15} color={tone[kind].strong} /><Text style={[styles.tag, { color: c.text }]}>{topic.label}</Text></>
+      ? <><Ionicons name={ICON[kind]} size={15} color={tone[kind].strong} /><Text style={[styles.tag, { color: c.text }]}>{spoken(topic.label)}</Text></>
       : <>
         <View style={[styles.icon, { backgroundColor: tone[kind].strong }]}><Ionicons name={ICON[kind]} size={23} color={c.onIcon} /></View>
-        <View style={styles.grow}><Text style={[styles.small, { color: c.muted }]}>{copy(TITLE[kind])}</Text><Text style={[styles.word, { color: c.text }]}>{topic.label}</Text></View>
+        <View style={styles.grow}><Text style={[styles.small, { color: c.muted }]}>{copy(TITLE[kind])}</Text><Text style={[styles.word, { color: c.text }]}>{spoken(topic.label)}</Text></View>
         <View><Text style={[styles.count, { color: c.text }]}>{topic.count}</Text><Text style={[styles.of, { color: c.muted }]}>{fill('of {{count}}', { count: answer.people })}</Text></View>
       </>;
     const style = [card ? styles.tagBox : styles.fact, { backgroundColor: tone[kind].soft }];

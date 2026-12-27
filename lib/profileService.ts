@@ -261,32 +261,6 @@ export async function deleteAvatar(avatarUrl: string): Promise<boolean> {
 }
 
 /**
- * Get user stats (reviews, saved places)
- */
-export async function getUserStats(userId: string): Promise<{
-  reviews: number;
-  savedPlaces: number;
-}> {
-  try {
-    const { data: identity, error: identityError } = await supabase.auth.getUser();
-    if (identityError || identity.user?.id !== userId) throw new Error('Sign in to load your review activity.');
-    // Server resolves new Auth actors and historical authors with verified write provenance.
-    const { data: reviewsCount, error: reviewError } = await supabase.rpc('get_my_place_review_count');
-    if (reviewError || !Number.isInteger(reviewsCount) || reviewsCount < 0) throw new Error('Review activity is temporarily unavailable.');
-    const { count: savedCount, error: savedError } = await supabase
-      .from('user_favorites').select('id', { count: 'exact', head: true }).eq('user_id', userId);
-    if (savedError || typeof savedCount !== 'number') throw new Error('Saved activity is temporarily unavailable.');
-
-    return {
-      reviews: reviewsCount || 0,
-      savedPlaces: savedCount || 0,
-    };
-  } catch (error) {
-    throw error instanceof Error ? error : new Error('Your activity is temporarily unavailable.');
-  }
-}
-
-/**
  * Get profile by username
  */
 export async function getProfileByUsername(username: string): Promise<UserProfile | null> {

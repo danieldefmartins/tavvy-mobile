@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { useReviewWord } from '../hooks/useCatalogCopy';
 import { useThemeContext } from '../contexts/ThemeContext';
 import PlaceAnswerView from './PlaceAnswerView';
 import { cardReviewRows, PlaceReviewSummary, ReviewTileKey, ReviewTopic } from '../lib/placeReviewSummary';
@@ -28,7 +29,7 @@ export default function PlaceReviewGrid({ summary, mode = 'compact', selectedTop
   /** Short answer only: a control shown beside the number of people (e.g. See experiences). */
   action?: React.ReactNode;
 }) {
-  const { theme, isDark } = useThemeContext(); const copy = useReleaseCopy();
+  const { theme, isDark } = useThemeContext(); const copy = useReleaseCopy(), spoken = useReviewWord();
   const [expanded, setExpanded] = useState<string[]>([]);
   const [about, setAbout] = useState(false);
   const count = summary.recentReviewers || 0;
@@ -51,12 +52,12 @@ export default function PlaceReviewGrid({ summary, mode = 'compact', selectedTop
   const toneOf = (section: ReviewTileKey, topic: ReviewTopic): Tone => topic.tone === 'concern' ? 'concern' : SECTION_TONE[section] === 'neutral' && section !== 'main' ? 'neutral' : 'positive';
   const toggle = (key: string) => setExpanded(previous => previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key]);
   const labelColor = (section: ReviewTileKey) => section === 'main' ? accent : theme.textSecondary;
-  const selectLabel = (topic: ReviewTopic) => `${topic.label}, ${topic.count} ${copy('people mentioned this')}. ${copy('See experiences')}`;
+  const selectLabel = (topic: ReviewTopic) => `${spoken(topic.label)}, ${topic.count} ${copy('people mentioned this')}. ${copy('See experiences')}`;
   const mark = <View style={styles.mark}><Text style={styles.markText}>!</Text></View>;
   const wordOf = (topic: ReviewTopic) => {
     const olderDate = topic.lastReportedAt ? topic.lastReportedAt.slice(0, 10) : '';
     const older = topic.older ? ` · ${copy('Older report')}${olderDate ? ` · ${olderDate}` : ''}` : '';
-    return <Text numberOfLines={2} style={[styles.word, styles.wordFull, { color: theme.text }, selectedTopic === topic.label && styles.wordSelected]}>{topic.label}{older ? <Text style={styles.older}>{older}</Text> : null}</Text>;
+    return <Text numberOfLines={2} style={[styles.word, styles.wordFull, { color: theme.text }, selectedTopic === topic.label && styles.wordSelected]}>{spoken(topic.label)}{older ? <Text style={styles.older}>{older}</Text> : null}</Text>;
   };
   const fillOf = (section: ReviewTileKey, topic: ReviewTopic) => <View pointerEvents="none" style={[styles.fill, { width: width(topic) as any, backgroundColor: fillTint[toneOf(section, topic)] }]} />;
   const content = (section: ReviewTileKey, topic: ReviewTopic, title: string | null) => <>
@@ -99,7 +100,7 @@ export default function PlaceReviewGrid({ summary, mode = 'compact', selectedTop
     })}
     {!!summary.practical?.length && <View style={styles.section}>
       <View style={styles.labelRow}><View style={[styles.dot, { backgroundColor: theme.textSecondary }]} /><Text style={[styles.label, muted]}>{copy('Good to know')}</Text></View>
-      <View style={styles.chips}>{summary.practical.map(item => <View key={item.label} style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.border }]}><Text style={[styles.chipText, muted]}>{item.label} <Text style={{ fontWeight: '800' }}>{item.count}</Text></Text></View>)}</View>
+      <View style={styles.chips}>{summary.practical.map(item => <View key={item.label} style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.border }]}><Text style={[styles.chipText, muted]}>{spoken(item.label)} <Text style={{ fontWeight: '800' }}>{item.count}</Text></Text></View>)}</View>
     </View>}
   </View>;
 }

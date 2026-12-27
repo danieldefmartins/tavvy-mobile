@@ -122,12 +122,10 @@ import EventDetailScreen from './screens/EventDetailScreen';
 import ExperiencePathDetailScreen from './screens/ExperiencePathDetailScreen';
 import SignalSearchScreen from './screens/SignalSearchScreen';
 import WalletScreen from './screens/WalletScreen';
-import ProCardDetailScreen from './screens/ProCardDetailScreen';
 import CreateDigitalCardScreen from './screens/CreateDigitalCardScreen';
 import MyDigitalCardScreen from './screens/MyDigitalCardScreen';
 import MyCardsScreen from './screens/MyCardsScreen';
 import CardSettingsScreen from './screens/CardSettingsScreen';
-import PublicCardViewScreen from './screens/PublicCardViewScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import BusinessStoryModerationScreen from './screens/BusinessStoryModerationScreen';
 
@@ -328,7 +326,6 @@ function AppsStack({ route }: any) {
       
       {/* Wallet - Pro Cards collection */}
       <MenuStackNav.Screen name="Wallet" component={WalletScreen} />
-      <MenuStackNav.Screen name="ProCardDetail" component={ProCardDetailScreen} />
       
       {/* Digital Card - Create and share digital business cards */}
       <MenuStackNav.Screen name="ECardTemplateGallery" component={ECardTemplateGalleryScreen} />
@@ -339,7 +336,6 @@ function AppsStack({ route }: any) {
       <MenuStackNav.Screen name="MyDigitalCard" component={MyDigitalCardScreen} />
       <MenuStackNav.Screen name="MyCards" component={MyCardsScreen} />
       <MenuStackNav.Screen name="CardSettings" component={CardSettingsScreen} />
-      <MenuStackNav.Screen name="PublicCardView" component={PublicCardViewScreen} />
       
       {/* NEW: Linktree-style eCard Flow */}
       <MenuStackNav.Screen name="ECardHub" component={ECardHubScreen} />

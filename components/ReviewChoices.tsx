@@ -7,6 +7,7 @@ const HEADS_UP_ACK_KEY = '@tavvy_headsup_ack';
 import * as Haptics from 'expo-haptics';
 import { useThemeContext } from '../contexts/ThemeContext';
 import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { useReviewWord } from '../hooks/useCatalogCopy';
 import { EvidenceSubject } from '../lib/placeEvidence';
 import { SignalTapSelection } from '../lib/signalTapSelection';
 import { ComposerSignal, ReviewStep, reviewComposerSections, reviewChoiceIntensity, toggleComposerChoice, emphasizeComposerChoice, selectedReviewChoices, visibleReviewChoices, ComposerChoice } from '../lib/reviewComposer';
@@ -15,7 +16,7 @@ export default function ReviewChoices({ signals, subject, selected, onChange, di
   /** Show one question only. Without it, every group is listed. */
   step?: ReviewStep;
 }) {
-  const { theme, isDark } = useThemeContext(); const copy = useReleaseCopy();
+  const { theme, isDark } = useThemeContext(); const copy = useReleaseCopy(), spoken = useReviewWord();
   const [query, setQuery] = useState(''), [expanded, setExpanded] = useState<string[]>([]), [emphasis, setEmphasis] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   // First Heads Up in a review gets a one-time explanation: it counts against the place. Remembered per device.
@@ -30,7 +31,7 @@ export default function ReviewChoices({ signals, subject, selected, onChange, di
       { text: copy('Add it'), onPress: () => { AsyncStorage.setItem(HEADS_UP_ACK_KEY, new Date().toISOString()).catch(() => {}); apply(); } },
     ]);
   };
-  const sections = reviewComposerSections(signals, subject, query).filter(section => section.signals.length && (!step || !!query.trim() || section.key === step));
+  const sections = reviewComposerSections(signals, subject, query, spoken).filter(section => section.signals.length && (!step || !!query.trim() || section.key === step));
   const choices = selectedReviewChoices(signals, selected), searching = !!query.trim();
   const activeKey = step ?? active ?? sections[0]?.key;
   const wordsOpen = !step || searching || (step !== 'note' && expanded.includes(step));
@@ -52,7 +53,7 @@ export default function ReviewChoices({ signals, subject, selected, onChange, di
           <View style={styles.choices}>{visibleReviewChoices(section, selected, all, 8).map(choice => {
             const intensity = reviewChoiceIntensity(selected, choice), unavailable = disabled || (atLimit && !intensity);
             return <Pressable key={choice.id} accessibilityRole="button" accessibilityState={{ selected: !!intensity, disabled: unavailable }} disabled={unavailable} onPress={() => { void pick(choice); }} style={[styles.choice, { opacity: unavailable ? .6 : 1, borderColor: intensity ? accent : theme.border, backgroundColor: intensity ? isDark ? '#33213F' : '#F4EAF9' : theme.background }]}>
-              {!!intensity && <Ionicons name="checkmark" size={15} color={theme.text}/>}<Text style={[styles.choiceText, text, intensity ? { fontWeight: '600' } : {}]}>{choice.label}{intensity > 1 ? ' ×'+intensity : ''}</Text>
+              {!!intensity && <Ionicons name="checkmark" size={15} color={theme.text}/>}<Text style={[styles.choiceText, text, intensity ? { fontWeight: '600' } : {}]}>{spoken(choice.label)}{intensity > 1 ? ' ×'+intensity : ''}</Text>
             </Pressable>;
           })}</View>
           {!searching && section.signals.length > 8 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} disabled={disabled} onPress={() => setExpanded(previous => all ? previous.filter(key => key !== section.key) : [...previous, section.key])} style={styles.more}><Text style={{ color: accent, fontSize: 13 }}>{copy(all ? 'Show less' : 'More words')}</Text></Pressable>}
@@ -61,7 +62,7 @@ export default function ReviewChoices({ signals, subject, selected, onChange, di
     })}
     {step !== 'note' && !sections.length && <Text accessibilityLiveRegion="polite" style={[styles.help, muted]}>{copy(searching ? 'No matching words. Your selections are kept.' : 'Review words are unavailable. Please try again.')}</Text>}
     {atLimit && <Text accessibilityLiveRegion="polite" style={[styles.help, muted]}>{copy('Selection limit reached. Remove a word to choose another.')}</Text>}
-    {(!step || step === 'note') && choices.length > 0 && <View><Pressable accessibilityRole="button" accessibilityState={{ expanded: emphasis }} disabled={disabled} onPress={() => setEmphasis(value => !value)} style={styles.more}><Text style={[styles.help, muted]}>{copy('Add emphasis (optional)')} {emphasis ? '−' : '+'}</Text></Pressable>{emphasis && <><Text style={[styles.help, muted]}>{copy('Emphasis describes your experience. It never counts as extra people.')}</Text>{choices.map(choice => <View key={choice.id} style={styles.strength}><Text style={[text, { flex: 1 }]}>{choice.label}</Text><View style={styles.choices}>{[1, 2, 3].map(value => <Pressable key={value} accessibilityRole="button" disabled={disabled} accessibilityLabel={choice.label+' · '+value} accessibilityState={{ selected: reviewChoiceIntensity(selected, choice) === value }} onPress={() => onChange(emphasizeComposerChoice(selected, choice, value))} style={[styles.level, { borderColor: reviewChoiceIntensity(selected, choice) === value ? accent : theme.border, backgroundColor: theme.surface }]}><Text style={text}>{value}</Text></Pressable>)}</View></View>)}</>}</View>}
+    {(!step || step === 'note') && choices.length > 0 && <View><Pressable accessibilityRole="button" accessibilityState={{ expanded: emphasis }} disabled={disabled} onPress={() => setEmphasis(value => !value)} style={styles.more}><Text style={[styles.help, muted]}>{copy('Add emphasis (optional)')} {emphasis ? '−' : '+'}</Text></Pressable>{emphasis && <><Text style={[styles.help, muted]}>{copy('Emphasis describes your experience. It never counts as extra people.')}</Text>{choices.map(choice => <View key={choice.id} style={styles.strength}><Text style={[text, { flex: 1 }]}>{spoken(choice.label)}</Text><View style={styles.choices}>{[1, 2, 3].map(value => <Pressable key={value} accessibilityRole="button" disabled={disabled} accessibilityLabel={choice.label+' · '+value} accessibilityState={{ selected: reviewChoiceIntensity(selected, choice) === value }} onPress={() => onChange(emphasizeComposerChoice(selected, choice, value))} style={[styles.level, { borderColor: reviewChoiceIntensity(selected, choice) === value ? accent : theme.border, backgroundColor: theme.surface }]}><Text style={text}>{value}</Text></Pressable>)}</View></View>)}</>}</View>}
   </View>;
 }
 const styles = StyleSheet.create({
