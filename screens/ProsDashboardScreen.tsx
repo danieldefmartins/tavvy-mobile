@@ -135,12 +135,6 @@ export default function ProsDashboardScreen() {
                   <Ionicons name="checkmark-circle" size={18} color={ProsColors.primary} />
                 )}
               </View>
-              <View style={styles.profileRating}>
-                <Ionicons name="star" size={14} color="#F59E0B" />
-                <Text style={styles.ratingText}>
-                  {rating > 0 ? rating.toFixed(1) : 'New'} • {profile.totalReviews} reviews
-                </Text>
-              </View>
             </View>
             <Ionicons name="chevron-forward" size={20} color={ProsColors.textMuted} />
           </View>
@@ -175,21 +169,8 @@ export default function ProsDashboardScreen() {
             <Text style={styles.statValue}>{unreadMessagesCount}</Text>
             <Text style={styles.statLabel}>Unread Messages</Text>
           </TouchableOpacity>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: `${ProsColors.success}15` }]}>
-              <Ionicons name="star" size={24} color={ProsColors.success} />
-            </View>
-            <Text style={styles.statValue}>{profile.totalReviews}</Text>
-            <Text style={styles.statLabel}>Reviews</Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: `${ProsColors.accent}15` }]}>
-              <Ionicons name="eye" size={24} color={ProsColors.accent} />
-            </View>
-            <Text style={styles.statValue}>--</Text>
-            <Text style={styles.statLabel}>Profile Views</Text>
-          </View>
         </View>
+
         {/* Quick Actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
@@ -216,33 +197,12 @@ export default function ProsDashboardScreen() {
               <Text style={styles.quickActionText}>Edit Profile</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.quickAction, { opacity: 0.5 }]}
-              disabled accessibilityState={{ disabled: true }}
-            >
-              <Ionicons name="images-outline" size={22} color={ProsColors.primary} />
-              <Text style={styles.quickActionText}>Photos — unavailable</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.quickAction, { opacity: 0.5 }]}
-              disabled accessibilityState={{ disabled: true }}
-            >
-              <Ionicons name="calendar-outline" size={22} color={ProsColors.primary} />
-              <Text style={styles.quickActionText}>Availability — unavailable</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
               style={styles.quickAction}
               onPress={() => navigation.navigate('ProsManageProfile' as any)}
             >
               <Ionicons name="construct-outline" size={22} color={ProsColors.primary} />
               <Text style={styles.quickActionText}>Services</Text>
             </TouchableOpacity>
-          </View>
-        </View>
-        {/* Recent Activity */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Recent Activity</Text>
-          <View style={styles.activityCard}>
-            <Text style={styles.activityEmpty}>No recent activity</Text>
           </View>
         </View>
       </ScrollView>

@@ -36,7 +36,7 @@ export type RootStackParamList = {
   
   Settings: undefined;
   ProsLogin: undefined;
-  ProsRequestStep0: undefined;
+  ProsRequest: { categoryId?: string; categoryName?: string; service?: string } | undefined;
 
   // Auth screens
   Login: { returnTo?: string; returnParams?: Record<string, unknown>; context?: 'restaurant' } | undefined;
@@ -84,51 +84,6 @@ export type RootStackParamList = {
   ProsPricing: undefined;
   ProsSettings: undefined;
   
-  // Multi-step request form screens
-  ProsRequestStep1: {
-    customerInfo?: { fullName: string; email: string; phone: string; privacyPreference: 'share' | 'app_only' };
-    categoryId?: string;
-    categoryName?: string;
-  };
-  ProsRequestStep2Photo: {
-    categoryId: string;
-    categoryName: string;
-    description?: string;
-  };
-  ProsRequestStep2: {
-    categoryId: string;
-    categoryName: string;
-    description?: string;
-  };
-  ProsRequestStep3: {
-    categoryId: string;
-    categoryName: string;
-    description?: string;
-    timeline?: string;
-    budget?: string;
-  };
-  ProsRequestStep4: {
-    categoryId: string;
-    categoryName: string;
-    description?: string;
-    timeline?: string;
-    budget?: string;
-    address?: string;
-    city?: string;
-    state?: string;
-    zipCode?: string;
-  };
-  ProsRequestStep5: {
-    categoryId: string;
-    categoryName: string;
-    description?: string;
-    timeline?: string;
-    budget?: string;
-    address?: string;
-    city?: string;
-    state?: string;
-    zipCode?: string;
-  };
   
   // ========== ECARD SCREENS ==========
   ECardHome: undefined;

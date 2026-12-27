@@ -81,7 +81,7 @@ export default function ProsLoginScreen({ navigation }: any) {
 
   const handleCreateAccount = () => {
     // Navigate to Pro signup flow
-    navigation.navigate('ProsRequestStep0');
+    navigation.navigate('ProsRequest');
   };
 
   const handleGoogleSignIn = async () => {

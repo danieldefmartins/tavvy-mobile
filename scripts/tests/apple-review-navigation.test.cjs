@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 const root = path.resolve(__dirname, '../..');
-const registration = fs.readFileSync(path.join(root, 'screens/ProsRegistrationScreen.tsx'), 'utf8');
+const registration = fs.readFileSync(path.join(root, 'components/pros/ProBusinessForm.tsx'), 'utf8');
 const tree = ts.createSourceFile('registration.tsx', registration, ts.ScriptTarget.Latest, true);
 function declaration(name) {
   let found;
@@ -18,25 +18,24 @@ function build(name, scope) {
   return new Function(...Object.keys(scope), `${code}; return ${name};`)(...Object.values(scope));
 }
 function harness(os, fail = false) {
-  const calls = [];
-  const formData = {businessName:'Demo', city:'Boston', state:'MA', categoryIds:[1], primaryCategoryId:1, selectedTier:'early_adopter'};
-  const run = build('handleSubmit', {Platform:{OS:os}, formData, PROS_CATEGORIES:[{id:1,slug:'cleaning'}], register:async()=>{calls.push('register');if(fail)throw Error('offline')}, subscribe:async tier=>calls.push(['subscribe',tier]), navigation:{replace:route=>calls.push(['route',route])}, Alert:{alert:(...args)=>calls.push(['alert',...args])}});
+  const calls = [], form = {business_name:'Demo', phone:'1', email:'a@b.co', description:'', years:'', license:'', insured:false, radius:'25', specialties:[], trade:'cleaning', areaText:'Boston, MA', area:{city:'Boston',state:'MA',zip:'02110'}};
+  const run = build('save', {Platform:{OS:os}, form, mode:'join', user:{id:'u'}, providerId:'', DRAFT:'d', working:{current:false}, setBusy(){}, setSaved(){}, setProblem:text=>text&&calls.push(['problem',text]), console:{warn(){}},
+    supabase:{from:table=>({insert:async row=>{calls.push(['insert',table,row.user_id]);return {error:fail?Error('offline'):null};}})}, AsyncStorage:{removeItem:async()=>{}}, navigation:{replace:route=>calls.push(['route',route])}});
   return {run,calls};
 }
-test('iOS registration creates a profile before routing to StoreKit and never grants a legacy subscription', async()=>{
-  const h=harness('ios');await h.run();assert.deepEqual(h.calls,['register',['route','ProsPaywall']]);
-  assert.deepEqual(build('steps',{Platform:{OS:'ios'}}),['business','services','location','review']);
+test('iOS registration creates the business before routing to StoreKit and never grants a subscription', async()=>{
+  const h=harness('ios');await h.run();assert.deepEqual(h.calls,[['insert','pro_providers','u'],['route','ProsPaywall']]);
 });
-test('failed profile creation does not start a subscription or navigate to purchase',async()=>{
-  const h=harness('ios',true);await h.run();assert.equal(h.calls[0],'register');assert.equal(h.calls[1][0],'alert');assert.equal(h.calls.length,2);
+test('failed registration keeps the form and does not navigate',async()=>{
+  const h=harness('ios',true);await h.run();assert.equal(h.calls[1][0],'problem');assert.equal(h.calls.length,2);
 });
-test('non-iOS registration preserves its existing tier flow and reaches a registered dashboard',async()=>{
-  const h=harness('android');await h.run();assert.deepEqual(h.calls.slice(0,2),['register',['subscribe','early_adopter']]);h.calls[2][3][0].onPress();assert.deepEqual(h.calls.at(-1),['route','ProsDashboard']);
+test('other phones reach the dashboard without a paid tier being granted',async()=>{
+  const h=harness('android');await h.run();assert.deepEqual(h.calls.at(-1),['route','ProsDashboard']);assert.equal(h.calls.length,2);
 });
 test('every literal destination in the eCard hub and Pros registration exists in the app navigator',()=>{
   const app=fs.readFileSync(path.join(root,'App.tsx'),'utf8');
   const routes=new Set([...app.matchAll(/\.Screen\s+name="([^"]+)"/g)].map(m=>m[1]));
-  for(const file of ['screens/ecard/ECardHubScreen.tsx','screens/ProsRegistrationScreen.tsx']){
+  for(const file of ['screens/ecard/ECardHubScreen.tsx','components/pros/ProBusinessForm.tsx','screens/ProsHomeScreen.tsx','screens/ProsRequestScreen.tsx']){
     const source=fs.readFileSync(path.join(root,file),'utf8');
     for(const match of source.matchAll(/navigation\.(?:navigate|replace)\('([^']+)'/g)) assert(routes.has(match[1]),`${file}: ${match[1]} must be reachable`);
   }

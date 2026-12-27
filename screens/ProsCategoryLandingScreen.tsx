@@ -34,7 +34,7 @@ export default function ProsCategoryLandingScreen() {
   const popularServices = ['Repair', 'Installation', 'Maintenance', 'Inspection', 'Consultation', 'Emergency'];
 
   const handleGetQuotes = () => {
-    navigation.navigate('ProsRequestStep1', { categoryId, categoryName });
+    navigation.navigate('ProsRequest', { categoryId, categoryName });
   };
 
   const handleBack = () => {
