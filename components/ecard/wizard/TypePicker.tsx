@@ -20,7 +20,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 
-const ACCENT = '#00C853';
+const ACCENT = '#6C2496';
 
 // ── Country list (matches web) ──────────────────────────────
 interface Country {
@@ -62,18 +62,20 @@ interface TypeOption {
 const TYPE_OPTIONS: TypeOption[] = [
   { id: 'business', name: 'Business', desc: 'For your company, store, or service', icon: 'business-outline', gradient: ['#3B82F6', '#1D4ED8'] },
   { id: 'personal', name: 'Personal', desc: 'Your personal brand & link page', icon: 'person', gradient: ['#8B5CF6', '#6D28D9'] },
-  { id: 'politician', name: 'Politician', desc: 'For public servants & candidates', icon: 'flag-outline', gradient: [ACCENT, '#00A843'] },
+  { id: 'politician', name: 'Politician', desc: 'For public servants & candidates', icon: 'flag-outline', gradient: [ACCENT, '#4B1569'] },
 ];
 
 // ── Props ───────────────────────────────────────────────────
 interface TypePickerProps {
   onSelect: (type: string, countryCode?: string, countryTemplate?: string) => void;
   isDark: boolean;
+  /** Open straight on the country list; Back returns to the designs. */
+  countriesOnly?: boolean; onBack?: () => void;
 }
 
-export default function TypePicker({ onSelect, isDark }: TypePickerProps) {
+export default function TypePicker({ onSelect, isDark, countriesOnly = false, onBack }: TypePickerProps) {
   const copy = useReleaseCopy();
-  const [showCountries, setShowCountries] = useState(false);
+  const [showCountries, setShowCountries] = useState(countriesOnly);
   const [countrySearch, setCountrySearch] = useState('');
 
   const textPrimary = isDark ? '#FFFFFF' : '#111111';
@@ -99,7 +101,8 @@ export default function TypePicker({ onSelect, isDark }: TypePickerProps) {
         {/* Header */}
         <View style={styles.countryHeader}>
           <TouchableOpacity
-            onPress={() => setShowCountries(false)}
+            onPress={() => countriesOnly ? onBack?.() : setShowCountries(false)}
+            accessibilityRole="button" accessibilityLabel={copy('Back')}
             style={styles.countryBackBtn}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
@@ -132,7 +135,6 @@ export default function TypePicker({ onSelect, isDark }: TypePickerProps) {
             placeholderTextColor={textSecondary}
             value={countrySearch}
             onChangeText={setCountrySearch}
-            autoFocus
             autoCapitalize="none"
             autoCorrect={false}
           />
@@ -158,8 +160,8 @@ export default function TypePicker({ onSelect, isDark }: TypePickerProps) {
                 {
                   backgroundColor: country.featured
                     ? isDark
-                      ? 'rgba(0,200,83,0.08)'
-                      : 'rgba(0,200,83,0.06)'
+                      ? 'rgba(108,36,150,0.2)'
+                      : 'rgba(108,36,150,0.06)'
                     : 'transparent',
                   borderColor: country.featured ? `${ACCENT}33` : 'transparent',
                   borderWidth: country.featured ? 1.5 : 0,

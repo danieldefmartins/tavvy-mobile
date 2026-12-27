@@ -3,6 +3,8 @@
  * Uses expo-image-picker for photo selection. Supports circle, square, and banner shapes.
  */
 
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
+import { ecardColors } from '../../shared-theme';
 import React from 'react';
 import {
   View,
@@ -15,7 +17,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 
-const ACCENT = '#00C853';
 
 interface ImageUploaderProps {
   imageUrl?: string | null;
@@ -38,15 +39,9 @@ export default function ImageUploader({
   height,
   isDark,
 }: ImageUploaderProps) {
-  const h = height || (shape === 'banner' ? 120 : width);
-  const w = shape === 'banner' ? '100%' as const : width;
-
-  const borderRadius = shape === 'circle' ? width / 2 : 12;
-  const placeholderBg = isDark ? 'rgba(255,255,255,0.06)' : '#F3F4F6';
-  const dashedBorderColor = isDark ? 'rgba(255,255,255,0.1)' : '#D1D5DB';
-  const iconColor = isDark ? '#64748B' : '#9CA3AF';
-  const buttonBg = isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6';
-  const buttonText = isDark ? '#E2E8F0' : '#374151';
+  const copy = useReleaseCopy(), c = ecardColors(isDark);
+  const w = shape === 'banner' ? 148 : Math.max(76, Math.min(width, 88)), h = shape === 'banner' ? 78 : w;
+  const borderRadius = shape === 'circle' ? w / 2 : 18;
 
   const pickImage = async () => {
     try {
@@ -60,152 +55,26 @@ export default function ImageUploader({
         onImageSelected(result.assets[0].uri);
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to pick image. Please try again.');
+      Alert.alert(copy('Error'), copy('Failed to pick image. Please try again.'));
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* Image preview or placeholder */}
-      <TouchableOpacity onPress={pickImage} activeOpacity={0.8}>
-        {imageUrl ? (
-          <View style={[
-            styles.imageWrapper,
-            {
-              width: w,
-              height: h,
-              borderRadius: borderRadius,
-            },
-          ]}>
-            <Image
-              source={{ uri: imageUrl }}
-              style={[
-                styles.image,
-                { borderRadius: borderRadius },
-              ]}
-              resizeMode="cover"
-            />
-            {/* Remove overlay button */}
-            {onRemove && (
-              <TouchableOpacity
-                style={styles.removeOverlay}
-                onPress={onRemove}
-                activeOpacity={0.8}
-                hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-              >
-                <Ionicons name="trash" size={14} color="#FFFFFF" />
-              </TouchableOpacity>
-            )}
-          </View>
-        ) : (
-          <View
-            style={[
-              styles.placeholder,
-              {
-                width: w,
-                height: h,
-                borderRadius: borderRadius,
-                backgroundColor: placeholderBg,
-                borderColor: dashedBorderColor,
-              },
-            ]}
-          >
-            <Ionicons name="camera" size={28} color={iconColor} />
-            <Text style={[styles.placeholderText, { color: iconColor }]}>
-              {label}
-            </Text>
-          </View>
-        )}
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy(imageUrl ? 'Change photo' : label)} onPress={pickImage} activeOpacity={0.8} style={[styles.picture, { width: w, height: h, borderRadius, backgroundColor: c.soft }]}>
+        {imageUrl ? <Image source={{ uri: imageUrl }} style={{ width: w, height: h }} resizeMode="cover" /> : <Ionicons name="camera-outline" size={26} color={c.muted} />}
       </TouchableOpacity>
-
-      {/* Action buttons */}
       <View style={styles.actions}>
-        <TouchableOpacity
-          style={[styles.actionButton, { backgroundColor: buttonBg }]}
-          onPress={pickImage}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.actionButtonText, { color: buttonText }]}>
-            {imageUrl ? 'Change' : label}
-          </Text>
-        </TouchableOpacity>
-
-        {imageUrl && onRemove && (
-          <TouchableOpacity
-            style={[styles.actionButton, styles.removeButton]}
-            onPress={onRemove}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="trash" size={12} color="#EF4444" />
-            <Text style={styles.removeButtonText}>Remove</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity accessibilityRole="button" style={[styles.action, { backgroundColor: c.tint }]} onPress={pickImage}><Text style={[styles.actionText, { color: c.link }]}>{copy(imageUrl ? 'Change' : label)}</Text></TouchableOpacity>
+        {!!imageUrl && onRemove && <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={onRemove}><Text style={[styles.actionText, { color: c.bad }]}>{copy('Remove')}</Text></TouchableOpacity>}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  imageWrapper: {
-    overflow: 'hidden',
-    position: 'relative',
-    flexShrink: 0,
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-  },
-  removeOverlay: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  placeholder: {
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  placeholderText: {
-    fontSize: 12,
-    marginTop: 4,
-    fontWeight: '500',
-  },
-  actions: {
-    flexDirection: 'column',
-    gap: 8,
-    flexShrink: 1,
-  },
-  actionButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  actionButtonText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  removeButton: {
-    backgroundColor: 'rgba(239,68,68,0.1)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  removeButtonText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#EF4444',
-  },
+  container: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  picture: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  actions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  action: { minHeight: 44, borderRadius: 22, paddingHorizontal: 17, justifyContent: 'center' }, actionText: { fontSize: 15, fontWeight: '700' },
 });

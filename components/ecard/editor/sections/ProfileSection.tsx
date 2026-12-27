@@ -1,3 +1,4 @@
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
 /**
  * ProfileSection -- Profile photo, name, title/role, bio, and pronouns.
  * React Native port of the web ProfileSection.
@@ -16,6 +17,7 @@ interface ProfileSectionProps {
 }
 
 export default function ProfileSection({ isDark, isPro }: ProfileSectionProps) {
+  const copy = useReleaseCopy();
   const { state, dispatch } = useEditor();
   const card = state.card;
 
@@ -51,7 +53,7 @@ export default function ProfileSection({ isDark, isPro }: ProfileSectionProps) {
     >
       {/* Profile Photo */}
       <View style={styles.photoContainer}>
-        <Text style={[styles.label, { color: labelColor }]}>Profile Photo</Text>
+        <Text style={[styles.label, { color: labelColor }]}>{copy('Profile Photo')}</Text>
         <ImageUploader
           imageUrl={card.profile_photo_url}
           onImageSelected={handlePhotoSelect}
@@ -66,6 +68,7 @@ export default function ProfileSection({ isDark, isPro }: ProfileSectionProps) {
       {/* Full Name */}
       <EditorField
         label="Full Name"
+        kind="name"
         value={card.full_name || ''}
         onChange={(v) => handleFieldChange('full_name', v)}
         placeholder="Your full name"
@@ -80,6 +83,17 @@ export default function ProfileSection({ isDark, isPro }: ProfileSectionProps) {
         value={card.title || ''}
         onChange={(v) => handleFieldChange('title', v)}
         placeholder="e.g. Marketing Director"
+        isDark={isDark}
+        maxLength={100}
+      />
+
+      {/* Company */}
+      <EditorField
+        label="Company"
+        kind="name"
+        value={card.company || ''}
+        onChange={(v) => handleFieldChange('company', v)}
+        placeholder="e.g. Rivera Studio"
         isDark={isDark}
         maxLength={100}
       />
@@ -99,6 +113,7 @@ export default function ProfileSection({ isDark, isPro }: ProfileSectionProps) {
       {/* Pronouns */}
       <EditorField
         label="Pronouns"
+        kind="handle"
         value={card.pronouns || ''}
         onChange={(v) => handleFieldChange('pronouns', v)}
         placeholder="e.g. she/her, he/him, they/them"

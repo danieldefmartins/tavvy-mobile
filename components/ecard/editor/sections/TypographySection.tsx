@@ -1,3 +1,4 @@
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
 /**
  * TypographySection -- Font selector, font color, and button style.
  *
@@ -18,7 +19,7 @@ import { useEditor } from '../../../../lib/ecard/EditorContext';
 import { FONTS } from '../../../../config/eCardFonts';
 import EditorSection from '../shared/EditorSection';
 
-const ACCENT = '#00C853';
+const ACCENT = '#6C2496';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -47,6 +48,7 @@ interface TypographySectionProps {
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function TypographySection({ isDark, isPro }: TypographySectionProps) {
+  const copy = useReleaseCopy();
   const { state, dispatch } = useEditor();
   const card = state.card;
   const [customFontColor, setCustomFontColor] = useState(
@@ -101,8 +103,8 @@ export default function TypographySection({ isDark, isPro }: TypographySectionPr
                     borderColor: isSelected ? ACCENT : borderColor,
                     backgroundColor: isSelected
                       ? isDark
-                        ? 'rgba(0,200,83,0.1)'
-                        : 'rgba(0,200,83,0.05)'
+                        ? 'rgba(108,36,150,0.35)'
+                        : 'rgba(108,36,150,0.07)'
                       : cardBg,
                   },
                 ]}
@@ -116,7 +118,7 @@ export default function TypographySection({ isDark, isPro }: TypographySectionPr
                     },
                   ]}
                 >
-                  {style.name}
+                  {copy(style.name)}
                 </Text>
               </TouchableOpacity>
             );
@@ -184,8 +186,8 @@ export default function TypographySection({ isDark, isPro }: TypographySectionPr
                     borderColor: isSelected ? ACCENT : borderColor,
                     backgroundColor: isSelected
                       ? isDark
-                        ? 'rgba(0,200,83,0.1)'
-                        : 'rgba(0,200,83,0.05)'
+                        ? 'rgba(108,36,150,0.35)'
+                        : 'rgba(108,36,150,0.07)'
                       : cardBg,
                     opacity: isLocked ? 0.5 : 1,
                   },
@@ -229,7 +231,7 @@ export default function TypographySection({ isDark, isPro }: TypographySectionPr
             const isSelected = card.font_color === opt.id;
             return (
               <TouchableOpacity
-                key={opt.label}
+                key={copy(opt.label)}
                 onPress={() =>
                   dispatch({
                     type: 'SET_FIELD',
@@ -244,8 +246,8 @@ export default function TypographySection({ isDark, isPro }: TypographySectionPr
                     borderColor: isSelected ? ACCENT : borderColor,
                     backgroundColor: isSelected
                       ? isDark
-                        ? 'rgba(0,200,83,0.1)'
-                        : 'rgba(0,200,83,0.05)'
+                        ? 'rgba(108,36,150,0.35)'
+                        : 'rgba(108,36,150,0.07)'
                       : cardBg,
                   },
                 ]}
@@ -267,7 +269,7 @@ export default function TypographySection({ isDark, isPro }: TypographySectionPr
                     },
                   ]}
                 >
-                  {opt.label}
+                  {copy(opt.label)}
                 </Text>
               </TouchableOpacity>
             );
@@ -289,8 +291,8 @@ export default function TypographySection({ isDark, isPro }: TypographySectionPr
                 borderColor: isCustomFontColor ? ACCENT : borderColor,
                 backgroundColor: isCustomFontColor
                   ? isDark
-                    ? 'rgba(0,200,83,0.1)'
-                    : 'rgba(0,200,83,0.05)'
+                    ? 'rgba(108,36,150,0.35)'
+                    : 'rgba(108,36,150,0.07)'
                   : cardBg,
               },
             ]}
@@ -310,7 +312,7 @@ export default function TypographySection({ isDark, isPro }: TypographySectionPr
                 },
               ]}
             >
-              Custom
+              {copy('Custom')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -365,6 +367,7 @@ function SectionLabel({
   children: React.ReactNode;
   isDark: boolean;
 }) {
+  const copy = useReleaseCopy();
   const color = isDark ? '#94A3B8' : '#6B7280';
   return (
     <Text
@@ -373,7 +376,7 @@ function SectionLabel({
         { color },
       ]}
     >
-      {children}
+      {typeof children === 'string' ? copy(children) : children}
     </Text>
   );
 }
@@ -496,6 +499,7 @@ function SocialIconColorPicker({
   onChange: (v: string | null) => void;
   isDark: boolean;
 }) {
+  const copy = useReleaseCopy();
   const [showCustom, setShowCustom] = React.useState(false);
   const [customHex, setCustomHex] = React.useState(
     value && !SOCIAL_COLOR_PRESETS.some(p => p.color === value) ? value : '#333333'
@@ -517,7 +521,7 @@ function SocialIconColorPicker({
           style={[swatchStyles.socialChip, {
             borderColor: !value ? ACCENT : borderColor,
             backgroundColor: !value
-              ? (isDark ? 'rgba(0,200,83,0.1)' : 'rgba(0,200,83,0.05)')
+              ? (isDark ? 'rgba(108,36,150,0.35)' : 'rgba(108,36,150,0.07)')
               : cardBg,
           }]}
         >
@@ -531,7 +535,7 @@ function SocialIconColorPicker({
             fontWeight: !value ? '600' : '500',
             color: !value ? ACCENT : (isDark ? '#94A3B8' : '#6B7280'),
           }}>
-            Brand
+            {copy('Brand')}
           </Text>
         </TouchableOpacity>
 
@@ -644,11 +648,9 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
 
   // Button group (button style, font color)

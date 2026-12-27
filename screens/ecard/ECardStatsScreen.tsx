@@ -1,389 +1,64 @@
-import type { ParamListBase as DynamicStackParams } from '@react-navigation/native';
-import type { NativeStackNavigationProp as DynamicStackNavigation } from '@react-navigation/native-stack';
-/**
- * ECardStatsScreen -- Analytics + Inbox with tab toggle.
- * Ported from web: pages/app/ecard/[cardId]/stats.tsx
- *
- * Fetches card data + links in parallel, then renders analytics
- * components (StatsOverview, ProBanner, LinkPerformance) or Inbox.
- */
-
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-} from 'react-native';
+/** Visits and messages for one card. */
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { RootStackParamList } from '../../types/navigation';
+import { useTranslation } from 'react-i18next';
+import FocusedStatusBar from '../../components/FocusedStatusBar';
+import CardMessages from '../../components/ecard/CardMessages';
+import ShareCardSheet from '../../components/ecard/ShareCardSheet';
+import { ecardColors } from '../../components/ecard/shared-theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { useThemeContext } from '../../contexts/ThemeContext';
+import { useReleaseCopy } from '../../hooks/useReleaseCopy';
 import { supabase } from '../../lib/supabaseClient';
-import StatsOverview from '../../components/ecard/analytics/StatsOverview';
-import LinkPerformance from '../../components/ecard/analytics/LinkPerformance';
-import ProBanner from '../../components/ecard/analytics/ProBanner';
-// TODO: Import GeoAnalyticsDashboard once it exists on mobile
-// import GeoAnalyticsDashboard from '../../components/GeoAnalyticsDashboard';
-// TODO: Import ECardInbox once it exists on mobile
-// import ECardInbox from '../../components/ECardInbox';
 
-const ACCENT = '#00C853';
-
-type StatsTab = 'analytics' | 'inbox';
-
-interface CardData {
-  id: string;
-  template_id?: string;
-  view_count: number;
-  tap_count: number;
-  [key: string]: any;
-}
-
-interface LinkItem {
-  id: string;
-  card_id?: string;
-  platform: string;
-  title?: string;
-  url: string;
-  icon?: string;
-  sort_order?: number;
-  is_active?: boolean;
-  clicks?: number;
-}
-
+interface Card { id: string; full_name?: string; slug?: string; is_published?: boolean; view_count?: number; tap_count?: number; template_id?: string }
 export default function ECardStatsScreen() {
-  const navigation = useNavigation<DynamicStackNavigation<DynamicStackParams>>();
-  const route = useRoute<RouteProp<RootStackParamList, 'ECardStats'>>();
-  const { cardId } = route.params;
-
-  const { user, loading: authLoading, isPro } = useAuth();
-  const { isDark } = useThemeContext();
-
-  const [loading, setLoading] = useState(true);
-  const [cardData, setCardData] = useState<CardData | null>(null);
-  const [links, setLinks] = useState<LinkItem[]>([]);
-  const [activeTab, setActiveTab] = useState<StatsTab>('analytics');
-
-  // ── Theme colors ────────────────────────────────────────────────────────────
-
-  const bg = isDark ? '#000000' : '#FAFAFA';
-  const headerBg = isDark ? '#0A0A0A' : '#FFFFFF';
-  const textPrimary = isDark ? '#FFFFFF' : '#111111';
-  const textSecondary = isDark ? '#94A3B8' : '#6B7280';
-  const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
-
-  const isCivic =
-    cardData?.template_id?.startsWith('civic-') ||
-    cardData?.template_id === 'politician-generic';
-
-  // ── Auth guard + data fetch ─────────────────────────────────────────────────
-
-  useEffect(() => {
+  const navigation = useNavigation<any>(), route = useRoute(), copy = useReleaseCopy(), { i18n } = useTranslation();
+  const { user, loading: authLoading } = useAuth(), { isDark } = useThemeContext(), c = ecardColors(isDark);
+  const cardId = String((route.params as any)?.cardId || '');
+  const [card, setCard] = useState<Card | null>(null), [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading'), [sharing, setSharing] = useState(false);
+  const userId = user?.id;
+  const load = useCallback(async () => {
+    if (!userId || !cardId) return;
+    const { data, error } = await supabase.from('digital_cards').select('id, full_name, slug, is_published, view_count, tap_count, template_id').eq('id', cardId).eq('user_id', userId).maybeSingle();
+    setCard(data as Card | null); setState(error ? 'error' : data ? 'ready' : 'missing');
+  }, [userId, cardId]);
+  useFocusEffect(useCallback(() => {
     if (authLoading) return;
-
-    if (!user) {
-      navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
-      return;
-    }
-
-    if (!cardId) return;
-
-    Promise.all([
-      supabase
-        .from('digital_cards')
-        .select('*')
-        .eq('id', cardId)
-        .single(),
-      supabase
-        .from('digital_card_links')
-        .select('*')
-        .eq('card_id', cardId)
-        .eq('is_active', true)
-        .order('sort_order'),
-    ])
-      .then(([cardResult, linksResult]) => {
-        if (cardResult.data) {
-          setCardData(cardResult.data as CardData);
-        }
-        if (linksResult.data) {
-          setLinks(
-            linksResult.data.map((l: any) => ({
-              id: l.id,
-              card_id: l.card_id,
-              platform: l.icon || l.platform || 'other',
-              title: l.title,
-              url: l.url,
-              icon: l.icon,
-              sort_order: l.sort_order,
-              is_active: l.is_active,
-              clicks: l.clicks,
-            }))
-          );
-        }
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [cardId, user, authLoading, navigation]);
-
-  // ── Loading state ───────────────────────────────────────────────────────────
-
-  if (loading) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: bg }]}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={ACCENT} />
+    if (!userId) { navigation.reset({ index: 0, routes: [{ name: 'Login' }] }); return; }
+    void load();
+  }, [authLoading, userId, load, navigation]));
+  const back = () => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ECardHub');
+  const edit = () => navigation.navigate('ECardEdit', { cardId });
+  const number = (value?: number) => (value || 0).toLocaleString(i18n.resolvedLanguage || i18n.language || 'en');
+  const visits = card?.view_count || 0, civic = !!card?.template_id && (card.template_id.startsWith('civic-') || card.template_id === 'politician-generic');
+  return <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]} edges={['top', 'left', 'right']}>
+    <FocusedStatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+    <View style={styles.header}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Back')} onPress={back} style={[styles.round, { backgroundColor: c.panel }]}><Ionicons name="chevron-back" size={23} color={c.text} /></TouchableOpacity>
+      <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: c.text }]}>{card?.full_name || copy('Visits and messages')}</Text>
+      {card ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Edit your card')} onPress={edit} style={[styles.round, { backgroundColor: c.panel }]}><Ionicons name="create-outline" size={21} color={c.text} /></TouchableOpacity> : <View style={styles.round} />}
+    </View>
+    {state === 'loading' ? <ActivityIndicator accessibilityLabel={copy('Loading…')} style={styles.plain} size="large" color={c.accent} />
+      : state !== 'ready' || !card ? <View style={styles.plain}><Text accessibilityRole="alert" style={[styles.plainText, { color: c.muted }]}>{copy(state === 'missing' ? 'This card is not in your account.' : 'Your card could not load. Check your connection and try again.')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { if (state === 'missing') back(); else { setState('loading'); void load(); } }} style={[styles.main, { backgroundColor: c.accent }]}><Text style={styles.mainText}>{copy(state === 'missing' ? 'My eCards' : 'Try again')}</Text></TouchableOpacity></View>
+      : <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={[styles.numbers, { backgroundColor: c.panel }]}>
+          <Text style={[styles.hero, { color: c.text }]}>{number(visits)}</Text><Text style={[styles.heroLabel, { color: c.text }]}>{copy(visits === 1 ? 'visit to your card' : 'visits to your card')}</Text>
+          {!!card.tap_count && <Text style={[styles.also, { color: c.muted }]}>{number(card.tap_count)} {copy(card.tap_count === 1 ? 'endorsement' : 'endorsements')}</Text>}
+          <Text style={[styles.fine, { color: c.muted }]}>{copy(card.is_published ? 'Your own visits are not counted.' : 'Only you can see this card until you publish it.')}</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => card.is_published ? setSharing(true) : edit()} style={[styles.main, { backgroundColor: c.accent }]}>{card.is_published && <Ionicons name="share-outline" size={21} color="#FFFFFF" />}<Text style={styles.mainText}>{copy(card.is_published ? 'Share your card' : 'Finish and publish')}</Text></TouchableOpacity>
         </View>
-      </SafeAreaView>
-    );
-  }
-
-  // ── Render ──────────────────────────────────────────────────────────────────
-
-  return (
-    <SafeAreaView style={[styles.container, { backgroundColor: bg }]}>
-      {/* Header */}
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: headerBg, borderBottomColor: border },
-        ]}
-      >
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('ECardHome');
-            }
-          }}
-        >
-          <Ionicons name="arrow-back" size={22} color={textPrimary} />
-        </TouchableOpacity>
-
-        <Text style={[styles.headerTitle, { color: textPrimary }]}>
-          Card Stats
-        </Text>
-
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() =>
-            navigation.navigate('ECardEdit', { cardId })
-          }
-        >
-          <Ionicons name="create-outline" size={20} color={textSecondary} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Tab Toggle */}
-      <View
-        style={[
-          styles.tabContainer,
-          {
-            borderColor: border,
-            backgroundColor: isDark ? '#0A0A0A' : '#FFFFFF',
-          },
-        ]}
-      >
-        {(['analytics', 'inbox'] as StatsTab[]).map((tab) => {
-          const isActive = activeTab === tab;
-          return (
-            <TouchableOpacity
-              key={tab}
-              style={[
-                styles.tabButton,
-                {
-                  backgroundColor: isActive ? ACCENT : 'transparent',
-                },
-              ]}
-              onPress={() => setActiveTab(tab)}
-              activeOpacity={0.7}
-            >
-              <Ionicons
-                name={tab === 'analytics' ? 'bar-chart' : 'mail'}
-                size={16}
-                color={isActive ? '#FFFFFF' : textSecondary}
-              />
-              <Text
-                style={[
-                  styles.tabLabel,
-                  { color: isActive ? '#FFFFFF' : textSecondary },
-                ]}
-              >
-                {tab === 'analytics' ? 'Analytics' : 'Inbox'}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Content */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {activeTab === 'analytics' && (
-          <>
-            <StatsOverview
-              viewCount={cardData?.view_count || 0}
-              tapCount={cardData?.tap_count || 0}
-              isDark={isDark}
-            />
-
-            {!isPro && <ProBanner isDark={isDark} />}
-
-            {/* Link Performance */}
-            <View style={styles.sectionBlock}>
-              <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-                Link Performance
-              </Text>
-              <LinkPerformance links={links} isDark={isDark} />
-            </View>
-
-            {/* Geo Analytics for civic cards */}
-            {isCivic && cardId && (
-              <View style={styles.sectionBlock}>
-                <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-                  Geo Intelligence
-                </Text>
-                {/* TODO: Render GeoAnalyticsDashboard once it exists on mobile */}
-                <View
-                  style={[
-                    styles.placeholder,
-                    {
-                      backgroundColor: isDark ? '#1E0A3C' : '#FFFFFF',
-                      borderColor: border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="map-outline"
-                    size={28}
-                    color={textSecondary}
-                  />
-                  <Text style={[styles.placeholderText, { color: textSecondary }]}>
-                    Geo analytics coming soon
-                  </Text>
-                </View>
-              </View>
-            )}
-          </>
-        )}
-
-        {activeTab === 'inbox' && (
-          <>
-            {/* TODO: Render ECardInbox once it exists on mobile */}
-            <View
-              style={[
-                styles.placeholder,
-                {
-                  backgroundColor: isDark ? '#1E0A3C' : '#FFFFFF',
-                  borderColor: border,
-                },
-              ]}
-            >
-              <Ionicons name="mail-outline" size={32} color={textSecondary} />
-              <Text style={[styles.placeholderText, { color: textSecondary }]}>
-                Inbox coming soon
-              </Text>
-            </View>
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
-  );
+        <CardMessages cardId={card.id} isDark={isDark} civic={civic} />
+      </ScrollView></KeyboardAvoidingView>}
+    {sharing && card && <ShareCardSheet card={card} isDark={isDark} onClose={() => setSharing(false)} />}
+  </SafeAreaView>;
 }
-
-// ── Styles ────────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  headerButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-
-  // Tab toggle
-  tabContainer: {
-    flexDirection: 'row',
-    marginHorizontal: 20,
-    marginVertical: 16,
-    borderRadius: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-  },
-  tabButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  tabLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-
-  // Content
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 100,
-  },
-  sectionBlock: {
-    marginTop: 4,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-
-  // Placeholder for components not yet built on mobile
-  placeholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 48,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
-  },
-  placeholderText: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
+  root: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 }, round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, title: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '700' },
+  plain: { flex: 1, justifyContent: 'center', padding: 24, gap: 18 }, plainText: { fontSize: 17, lineHeight: 25, textAlign: 'center' }, content: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 110 },
+  numbers: { borderRadius: 28, padding: 22, marginBottom: 32 }, hero: { fontSize: 68, lineHeight: 74, fontWeight: '300', letterSpacing: -3 }, heroLabel: { fontSize: 18, fontWeight: '600', marginTop: 4 }, also: { fontSize: 16, marginTop: 6 }, fine: { fontSize: 15, lineHeight: 21, marginTop: 8, marginBottom: 20 },
+  main: { minHeight: 54, borderRadius: 17, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' }, mainText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
 });

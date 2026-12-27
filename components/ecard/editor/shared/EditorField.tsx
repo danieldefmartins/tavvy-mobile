@@ -22,6 +22,8 @@ interface EditorFieldProps {
   required?: boolean;
   isDark: boolean;
   maxLength?: number;
+  /** Picks the right keyboard and capital letters. */
+  kind?: 'text' | 'name' | 'email' | 'phone' | 'url' | 'handle';
 }
 
 export default function EditorField({
@@ -34,6 +36,7 @@ export default function EditorField({
   required = false,
   isDark,
   maxLength,
+  kind = 'text',
 }: EditorFieldProps) {
   const copy = useReleaseCopy();
   const inputBg = isDark ? '#1E293B' : '#FFFFFF';
@@ -69,10 +72,12 @@ export default function EditorField({
         multiline={multiline}
         numberOfLines={multiline ? rows : 1}
         maxLength={maxLength}
-        autoCapitalize="none"
-        autoCorrect={false}
+        accessibilityLabel={copy(label)}
+        autoCapitalize={kind === 'text' ? 'sentences' : kind === 'name' ? 'words' : 'none'}
+        autoCorrect={kind === 'text'}
+        keyboardType={kind === 'email' ? 'email-address' : kind === 'phone' ? 'phone-pad' : kind === 'url' ? 'url' : 'default'}
       />
-      {maxLength !== undefined && (
+      {maxLength !== undefined && value.length > maxLength * 0.8 && (
         <Text style={[styles.charCount, { color: labelColor }]}>
           {value.length}/{maxLength}
         </Text>
@@ -86,8 +91,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '500',
+    fontSize: 15,
+    fontWeight: '600',
     marginBottom: 6,
   },
   input: {
@@ -95,8 +100,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
-    borderRadius: 10,
-    fontSize: 15,
+    borderRadius: 14,
+    minHeight: 50,
+    fontSize: 16,
   },
   charCount: {
     fontSize: 12,

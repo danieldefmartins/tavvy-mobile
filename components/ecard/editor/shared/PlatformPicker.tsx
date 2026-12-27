@@ -3,22 +3,13 @@
  * 4-column grid inside a modal with semi-transparent backdrop.
  */
 
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
+import { ecardColors } from '../../shared-theme';
+import ECardSheet from '../../ECardSheet';
 import React from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Modal,
-  ScrollView,
-  Dimensions,
-  StyleSheet,
-} from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const GRID_PADDING = 16;
-const GRID_GAP = 8;
-const ITEM_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP * 3) / 4;
 
 export interface SocialPlatform {
   id: string;
@@ -63,12 +54,7 @@ export default function PlatformPicker({
   excludeIds = [],
   isDark,
 }: PlatformPickerProps) {
-  const containerBg = isDark ? '#1A1A2E' : '#FFFFFF';
-  const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
-  const itemBg = isDark ? 'rgba(255,255,255,0.04)' : '#FAFAFA';
-  const textColor = isDark ? '#94A3B8' : '#6B7280';
-  const titleColor = isDark ? '#FFFFFF' : '#111111';
-
+  const copy = useReleaseCopy(), c = ecardColors(isDark);
   const filtered = SOCIAL_PLATFORMS.filter(p => !excludeIds.includes(p.id));
 
   const handleSelect = (platformId: string) => {
@@ -76,142 +62,17 @@ export default function PlatformPicker({
     onClose();
   };
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      {/* Backdrop */}
-      <TouchableOpacity
-        style={styles.backdrop}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <View />
-      </TouchableOpacity>
-
-      {/* Content */}
-      <View style={[styles.sheet, { backgroundColor: containerBg }]}>
-        {/* Handle bar */}
-        <View style={styles.handleContainer}>
-          <View style={[styles.handle, { backgroundColor: isDark ? '#334155' : '#D1D5DB' }]} />
-        </View>
-
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: titleColor }]}>Add Link</Text>
-          <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
-            <Ionicons name="close-circle" size={28} color={isDark ? '#64748B' : '#9CA3AF'} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Platform grid */}
-        <ScrollView
-          contentContainerStyle={styles.gridContent}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.grid}>
-            {filtered.map((platform) => (
-              <TouchableOpacity
-                key={platform.id}
-                style={[
-                  styles.item,
-                  {
-                    backgroundColor: itemBg,
-                    borderColor: borderColor,
-                  },
-                ]}
-                onPress={() => handleSelect(platform.id)}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.iconCircle, { backgroundColor: platform.color }]}>
-                  <Ionicons
-                    name={platform.icon as any}
-                    size={18}
-                    color={platform.id === 'snapchat' ? '#000000' : '#FFFFFF'}
-                  />
-                </View>
-                <Text
-                  style={[styles.platformName, { color: textColor }]}
-                  numberOfLines={1}
-                >
-                  {platform.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </ScrollView>
-      </View>
-    </Modal>
-  );
+  if (!visible) return null;
+  return <ECardSheet title={copy('What do you want to add?')} onClose={onClose} isDark={isDark}>
+    <View style={styles.grid}>{filtered.map(platform => <TouchableOpacity key={platform.id} accessibilityRole="button" onPress={() => handleSelect(platform.id)} style={[styles.item, { backgroundColor: c.soft }]}>
+      <View style={[styles.icon, { backgroundColor: platform.color }]}><Ionicons name={platform.icon as any} size={19} color={platform.id === 'snapchat' ? '#000000' : '#FFFFFF'} /></View>
+      <Text numberOfLines={1} style={[styles.name, { color: c.text }]}>{copy(platform.name)}</Text>
+    </TouchableOpacity>)}</View>
+  </ECardSheet>;
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  sheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '70%',
-    paddingBottom: 34, // safe area
-  },
-  handleContainer: {
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: GRID_PADDING,
-    paddingBottom: 12,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  gridContent: {
-    paddingHorizontal: GRID_PADDING,
-    paddingBottom: 20,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: GRID_GAP,
-  },
-  item: {
-    width: ITEM_WIDTH,
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 6,
-  },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  platformName: {
-    fontSize: 10,
-    fontWeight: '500',
-    textAlign: 'center',
-    lineHeight: 12,
-  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
+  item: { flexGrow: 1, flexBasis: '46%', minHeight: 58, borderRadius: 17, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  icon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, name: { flex: 1, fontSize: 15, fontWeight: '600' },
 });

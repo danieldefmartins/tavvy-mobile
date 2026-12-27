@@ -1,3 +1,4 @@
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
 /**
  * ImagesLayoutSection -- Banner image, company logo, profile photo size,
  * and background type.
@@ -17,7 +18,7 @@ import { useEditor } from '../../../../lib/ecard/EditorContext';
 import EditorSection from '../shared/EditorSection';
 import ImageUploader from '../shared/ImageUploader';
 
-const ACCENT = '#00C853';
+const ACCENT = '#6C2496';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -46,6 +47,7 @@ interface ImagesLayoutSectionProps {
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function ImagesLayoutSection({ isDark, isPro }: ImagesLayoutSectionProps) {
+  const copy = useReleaseCopy();
   const { state, dispatch } = useEditor();
   const card = state.card;
 
@@ -146,8 +148,8 @@ export default function ImagesLayoutSection({ isDark, isPro }: ImagesLayoutSecti
                     borderColor: isSelected ? ACCENT : borderColor,
                     backgroundColor: isSelected
                       ? isDark
-                        ? 'rgba(0,200,83,0.1)'
-                        : 'rgba(0,200,83,0.05)'
+                        ? 'rgba(108,36,150,0.35)'
+                        : 'rgba(108,36,150,0.07)'
                       : cardBg,
                   },
                 ]}
@@ -161,7 +163,7 @@ export default function ImagesLayoutSection({ isDark, isPro }: ImagesLayoutSecti
                     },
                   ]}
                 >
-                  {size.name}
+                  {copy(size.name)}
                 </Text>
               </TouchableOpacity>
             );
@@ -195,8 +197,8 @@ export default function ImagesLayoutSection({ isDark, isPro }: ImagesLayoutSecti
                     borderColor: isSelected ? ACCENT : borderColor,
                     backgroundColor: isSelected
                       ? isDark
-                        ? 'rgba(0,200,83,0.1)'
-                        : 'rgba(0,200,83,0.05)'
+                        ? 'rgba(108,36,150,0.35)'
+                        : 'rgba(108,36,150,0.07)'
                       : cardBg,
                     opacity: isLocked ? 0.5 : 1,
                   },
@@ -216,7 +218,7 @@ export default function ImagesLayoutSection({ isDark, isPro }: ImagesLayoutSecti
                     },
                   ]}
                 >
-                  {bg.label}
+                  {copy(bg.label)}
                 </Text>
                 {isLocked && (
                   <Ionicons
@@ -244,6 +246,7 @@ function SectionLabel({
   children: React.ReactNode;
   isDark: boolean;
 }) {
+  const copy = useReleaseCopy();
   const color = isDark ? '#94A3B8' : '#6B7280';
   return (
     <Text
@@ -252,7 +255,7 @@ function SectionLabel({
         { color },
       ]}
     >
-      {children}
+      {typeof children === 'string' ? copy(children) : children}
     </Text>
   );
 }
@@ -267,11 +270,9 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
 
   // Button group (photo size, background type)

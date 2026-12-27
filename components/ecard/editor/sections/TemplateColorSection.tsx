@@ -1,14 +1,16 @@
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
 /**
  * TemplateColorSection -- Template picker, color scheme, and gradient colors.
  *
  * Split from the monolithic StyleSection.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   TextInput,
+  TouchableOpacity,
   StyleSheet,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,8 +29,10 @@ interface TemplateColorSectionProps {
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function TemplateColorSection({ isDark, isPro }: TemplateColorSectionProps) {
+  const copy = useReleaseCopy();
   const { state, dispatch } = useEditor();
   const card = state.card;
+  const [ownColors, setOwnColors] = useState(false);
 
   if (!card) return null;
 
@@ -60,9 +64,10 @@ export default function TemplateColorSection({ isDark, isPro }: TemplateColorSec
     >
       {/* ===== Template Picker ===== */}
       <View style={styles.block}>
-        <SectionLabel isDark={isDark}>Template</SectionLabel>
+        <SectionLabel isDark={isDark}>Design</SectionLabel>
         <TemplatePicker
           selectedTemplateId={card.template_id || 'classic'}
+          selectedSchemeId={card.color_scheme_id}
           onSelect={handleTemplateSelect}
           isPro={isPro}
           isDark={isDark}
@@ -72,7 +77,7 @@ export default function TemplateColorSection({ isDark, isPro }: TemplateColorSec
 
       {/* ===== Color Scheme ===== */}
       <View style={styles.block}>
-        <SectionLabel isDark={isDark}>Color Scheme</SectionLabel>
+        <SectionLabel isDark={isDark}>Color</SectionLabel>
         <ColorSchemePicker
           templateId={card.template_id || 'classic'}
           selectedSchemeId={card.color_scheme_id ?? null}
@@ -84,7 +89,8 @@ export default function TemplateColorSection({ isDark, isPro }: TemplateColorSec
 
       {/* ===== Gradient Colors ===== */}
       <View style={styles.lastBlock}>
-        <SectionLabel isDark={isDark}>Gradient Colors</SectionLabel>
+        <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: ownColors }} onPress={() => setOwnColors(value => !value)} style={styles.ownColors}><Text style={[styles.ownColorsText, { color: isDark ? '#D3A4EE' : '#6C2496' }]}>{copy('Use my own colors')}</Text></TouchableOpacity>
+        {ownColors && <>
         <View style={styles.gradientRow}>
           <ColorInput
             label="Color 1"
@@ -113,6 +119,7 @@ export default function TemplateColorSection({ isDark, isPro }: TemplateColorSec
           end={{ x: 1, y: 1 }}
           style={[styles.gradientPreview, { borderColor }]}
         />
+        </>}
       </View>
     </EditorSection>
   );
@@ -127,6 +134,7 @@ function SectionLabel({
   children: React.ReactNode;
   isDark: boolean;
 }) {
+  const copy = useReleaseCopy();
   const color = isDark ? '#94A3B8' : '#6B7280';
   return (
     <Text
@@ -135,7 +143,7 @@ function SectionLabel({
         { color },
       ]}
     >
-      {children}
+      {typeof children === 'string' ? copy(children) : children}
     </Text>
   );
 }
@@ -151,6 +159,7 @@ function ColorInput({
   onChange: (v: string) => void;
   isDark: boolean;
 }) {
+  const copy = useReleaseCopy();
   const borderColor = isDark ? '#334155' : '#E5E7EB';
   const inputBg = isDark ? '#1E293B' : '#FFFFFF';
   const inputColor = isDark ? '#FFFFFF' : '#333333';
@@ -158,7 +167,7 @@ function ColorInput({
 
   return (
     <View style={styles.colorInputWrapper}>
-      <Text style={[styles.colorInputLabel, { color: labelColor }]}>{label}</Text>
+      <Text style={[styles.colorInputLabel, { color: labelColor }]}>{copy(label)}</Text>
       <View style={styles.colorInputRow}>
         <View
           style={[
@@ -192,6 +201,7 @@ function ColorInput({
 // ── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  ownColors: { minHeight: 44, justifyContent: 'center' }, ownColorsText: { fontSize: 16, fontWeight: '600' },
   block: {
     marginBottom: 24,
   },
@@ -199,11 +209,9 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
 
   // Gradient colors

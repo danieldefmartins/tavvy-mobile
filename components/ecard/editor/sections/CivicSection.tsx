@@ -1,3 +1,4 @@
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
 /**
  * CivicSection -- political/civic card fields.
  * Only shown when template is civic-card* or politician-generic.
@@ -17,6 +18,7 @@ interface CivicSectionProps {
 }
 
 export default function CivicSection({ isDark }: CivicSectionProps) {
+  const copy = useReleaseCopy();
   const { state, dispatch } = useEditor();
   const card = state.card;
 

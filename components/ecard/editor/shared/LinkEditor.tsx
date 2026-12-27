@@ -3,6 +3,8 @@
  * Compact row layout ported from the web equivalent using React Native primitives.
  */
 
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
+import { ecardColors } from '../../shared-theme';
 import React from 'react';
 import {
   View,
@@ -81,145 +83,28 @@ export default function LinkEditor({
   total = 1,
   onMove,
 }: LinkEditorProps) {
-  const inputBg = isDark ? '#1E293B' : '#FFFFFF';
-  const inputColor = isDark ? '#FFFFFF' : '#333333';
-  const borderColor = isDark ? '#334155' : '#E5E7EB';
-  const cardBg = isDark ? 'rgba(255,255,255,0.04)' : '#FAFAFA';
-  const placeholderColor = isDark ? '#475569' : '#BDBDBD';
-
+  const copy = useReleaseCopy(), c = ecardColors(isDark);
   const platformConfig = PLATFORM_ICONS[link.platform] || PLATFORM_ICONS.other;
   const platformName = PLATFORM_NAMES[link.platform] || link.platform;
+  const name = link.title || copy(platformName);
+  const step = (label: string, icon: keyof typeof Ionicons.glyphMap, action: () => void, off = false) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${copy(label)}: ${name}`} disabled={off} onPress={action} style={[styles.step, { opacity: off ? 0.3 : 1 }]}><Ionicons name={icon} size={20} color={label === 'Remove' ? c.bad : c.text} /></TouchableOpacity>;
 
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: cardBg,
-          borderColor: borderColor,
-        },
-      ]}
-    >
-      {/* Platform icon */}
-      <View style={styles.iconColumn}>
-        <View style={[styles.iconCircle, { backgroundColor: platformConfig.color }]}>
-          <Ionicons
-            name={platformConfig.icon as any}
-            size={16}
-            color={link.platform === 'snapchat' ? '#000000' : '#FFFFFF'}
-          />
-        </View>
-      </View>
-
-      {/* Input fields */}
-      <View style={styles.fields}>
-        <Text style={{ color: inputColor, fontSize: 12 }}>{platformName}{link.is_active === false ? ' · Hidden link' : ''}</Text>
-        <TextInput
-          style={[
-            styles.input,
-            styles.titleInput,
-            {
-              backgroundColor: inputBg,
-              color: inputColor,
-              borderColor: borderColor,
-            },
-          ]}
-          accessibilityLabel={`Link ${index + 1} label`}
-          value={link.title || ''}
-          onChangeText={(text) => onChange(index, 'title', text)}
-          placeholder={`${platformName} title`}
-          placeholderTextColor={placeholderColor}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <TextInput
-          style={[
-            styles.input,
-            {
-              backgroundColor: inputBg,
-              color: inputColor,
-              borderColor: borderColor,
-            },
-          ]}
-          accessibilityLabel={`Link ${index + 1} destination`}
-          value={link.url || ''}
-          onChangeText={(text) => onChange(index, 'url', text)}
-          placeholder="URL or value"
-          placeholderTextColor={placeholderColor}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType={
-            link.platform === 'email'
-              ? 'email-address'
-              : link.platform === 'phone' || link.platform === 'whatsapp'
-                ? 'phone-pad'
-                : 'url'
-          }
-        />
-      </View>
-
-      {!!onMove && <View style={{ alignItems: 'center' }}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Move link ${index + 1} up`} disabled={index === 0} onPress={() => onMove(index, index - 1)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.3 : 1 }}><Ionicons name="arrow-up" size={19} color={inputColor} /></TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Move link ${index + 1} down`} disabled={index >= total - 1} onPress={() => onMove(index, index + 1)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: index >= total - 1 ? 0.3 : 1 }}><Ionicons name="arrow-down" size={19} color={inputColor} /></TouchableOpacity>
-      </View>}
-      {/* Remove button */}
-      <TouchableOpacity
-        style={styles.removeButton}
-        onPress={() => onRemove(index)}
-        activeOpacity={0.7}
-        hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
-      >
-        <Ionicons name="trash" size={16} color="#EF4444" />
-      </TouchableOpacity>
+  return <View style={[styles.container, { backgroundColor: c.soft }]}>
+    <View style={styles.row}>
+      <View style={[styles.icon, { backgroundColor: platformConfig.color }]}><Ionicons name={platformConfig.icon as any} size={19} color={link.platform === 'snapchat' ? '#000000' : '#FFFFFF'} /></View>
+      <TextInput accessibilityLabel={`${copy('Button text')} ${index + 1}`} value={link.title || ''} onChangeText={text => onChange(index, 'title', text)} placeholder={copy(platformName)} placeholderTextColor={c.muted} style={[styles.input, styles.title, { backgroundColor: c.panel, color: c.text }]} />
     </View>
-  );
+    <TextInput accessibilityLabel={`${copy('Where it goes')} ${index + 1}`} value={link.url || ''} onChangeText={text => onChange(index, 'url', text)} placeholder={copy(link.platform === 'email' ? 'Email' : link.platform === 'phone' || link.platform === 'whatsapp' ? 'Phone' : 'Link')} placeholderTextColor={c.muted} autoCapitalize="none" autoCorrect={false}
+      keyboardType={link.platform === 'email' ? 'email-address' : link.platform === 'phone' || link.platform === 'whatsapp' ? 'phone-pad' : 'url'} style={[styles.input, { backgroundColor: c.panel, color: c.text }]} />
+    <View style={styles.steps}>
+      <Text style={[styles.hidden, { color: c.muted }]}>{link.is_active === false ? copy('Hidden link') : ''}</Text>
+      {!!onMove && total > 1 && <>{step('Move up', 'arrow-up', () => onMove(index, index - 1), index === 0)}{step('Move down', 'arrow-down', () => onMove(index, index + 1), index >= total - 1)}</>}
+      {step('Remove', 'trash-outline', () => onRemove(index))}
+    </View>
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'flex-start',
-  },
-  iconColumn: {
-    flexShrink: 0,
-    paddingTop: 4,
-    alignItems: 'center',
-    gap: 6,
-  },
-  iconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fields: {
-    flex: 1,
-    minWidth: 160,
-    gap: 8,
-  },
-  input: {
-    width: '100%',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderRadius: 8,
-    fontSize: 14,
-  },
-  titleInput: {
-    fontWeight: '500',
-  },
-  removeButton: {
-    padding: 10,
-    minHeight: 44,
-    minWidth: 44,
-    borderRadius: 6,
-    flexShrink: 0,
-    marginTop: 4,
-  },
+  container: { borderRadius: 20, padding: 12, paddingBottom: 4, marginBottom: 10, gap: 8 }, row: { flexDirection: 'row', alignItems: 'center', gap: 10 }, icon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  input: { minHeight: 48, borderRadius: 14, paddingHorizontal: 14, fontSize: 16 }, title: { flex: 1, fontWeight: '600' }, steps: { flexDirection: 'row', alignItems: 'center' }, hidden: { flex: 1, fontSize: 14, paddingLeft: 4 }, step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

@@ -2,7 +2,7 @@ import { useReleaseCopy } from '../../../hooks/useReleaseCopy';
 /**
  * CardSearchBar -- Animated search input for filtering eCards in the hub.
  *
- * Highlights with the ACCENT color (#00C853) on focus.
+ * Highlights with the ACCENT color (#6C2496) on focus.
  */
 
 import React, { useState, useRef, useCallback } from 'react';
@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-const ACCENT = '#00C853';
+const ACCENT = '#6C2496';
 
 interface CardSearchBarProps {
   value: string;

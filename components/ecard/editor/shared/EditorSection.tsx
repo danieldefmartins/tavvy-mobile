@@ -5,7 +5,7 @@ import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
  * Uses LayoutAnimation for smooth expand/collapse.
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -22,7 +22,10 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-const ACCENT = '#00C853';
+const ACCENT = '#6C2496';
+
+/** Inside the card editor one part is open at a time, so its fields show without a second folding box. */
+export const SectionFieldsOnly = createContext(false);
 
 interface EditorSectionProps {
   id: string;
@@ -41,7 +44,7 @@ export default function EditorSection({
   children,
   isDark,
 }: EditorSectionProps) {
-  const copy = useReleaseCopy();
+  const copy = useReleaseCopy(), fieldsOnly = useContext(SectionFieldsOnly);
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   const toggle = useCallback(() => {
@@ -54,6 +57,8 @@ export default function EditorSection({
     );
     setIsOpen((prev) => !prev);
   }, []);
+
+  if (fieldsOnly) return <View style={styles.plain}>{children}</View>;
 
   const textPrimary = isDark ? '#FFFFFF' : '#111111';
   const borderColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
@@ -99,6 +104,7 @@ export default function EditorSection({
 }
 
 const styles = StyleSheet.create({
+  plain: { paddingBottom: 8 },
   container: {
     borderRadius: 14,
     borderWidth: 1,

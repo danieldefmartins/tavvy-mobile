@@ -1,3 +1,4 @@
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
 /**
  * ContactSection -- Email, phone, website, location, address, and contact
  * visibility toggle. Includes a collapsible full-address sub-section
@@ -33,6 +34,7 @@ interface ContactSectionProps {
 }
 
 export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
+  const copy = useReleaseCopy();
   const { state, dispatch } = useEditor();
   const card = state.card;
   const [addressOpen, setAddressOpen] = useState(false);
@@ -70,12 +72,12 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
       {/* Show Contact Info Toggle */}
       <View style={[styles.toggleRow, { backgroundColor: toggleBg }]}>
         <Text style={[styles.toggleLabel, { color: textPrimary }]}>
-          Show contact info on card
+          {copy('Show contact info on card')}
         </Text>
         <Switch
           value={card.show_contact_info !== false}
           onValueChange={(v) => handleFieldChange('show_contact_info', v)}
-          trackColor={{ false: isDark ? '#475569' : '#D1D5DB', true: '#00C853' }}
+          trackColor={{ false: isDark ? '#475569' : '#D1D5DB', true: '#6C2496' }}
           thumbColor="#FFFFFF"
         />
       </View>
@@ -83,6 +85,7 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
       {/* Email */}
       <EditorField
         label="Email"
+        kind="email"
         value={card.email || ''}
         onChange={(v) => handleFieldChange('email', v)}
         placeholder="you@example.com"
@@ -92,6 +95,7 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
       {/* Phone */}
       <EditorField
         label="Phone"
+        kind="phone"
         value={card.phone || ''}
         onChange={(v) => handleFieldChange('phone', v)}
         placeholder="+1 (555) 123-4567"
@@ -101,6 +105,7 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
       {/* Website */}
       <EditorField
         label="Website"
+        kind="url"
         value={card.website || ''}
         onChange={(v) => handleFieldChange('website', v)}
         placeholder="https://yourwebsite.com"
@@ -120,6 +125,7 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
       {/* City / Location */}
       <EditorField
         label="City / Location"
+        kind="name"
         value={card.city || ''}
         onChange={(v) => handleFieldChange('city', v)}
         placeholder="e.g. San Francisco, CA"
@@ -152,6 +158,7 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
           <View style={styles.collapsibleContent}>
             <EditorField
               label="Address Line 1"
+        kind="name"
               value={card.address_1 || ''}
               onChange={(v) => handleFieldChange('address_1', v)}
               placeholder="123 Main Street"
@@ -159,6 +166,7 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
             />
             <EditorField
               label="Address Line 2"
+        kind="name"
               value={card.address_2 || ''}
               onChange={(v) => handleFieldChange('address_2', v)}
               placeholder="Suite 100"
@@ -166,6 +174,7 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
             />
             <EditorField
               label="ZIP / Postal Code"
+        kind="handle"
               value={card.zip_code || ''}
               onChange={(v) => handleFieldChange('zip_code', v)}
               placeholder="94102"

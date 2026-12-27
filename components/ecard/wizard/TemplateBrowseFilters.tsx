@@ -1,9 +1,16 @@
+/** One row of taps: the kind of card, plus a switch for free designs only. */
 import React from 'react';
-import {View,Text,ScrollView,TouchableOpacity} from 'react-native';
-import {BROWSE_CATEGORIES,BrowsePlan} from '../../../lib/ecard/templateSelection';
-import {useReleaseCopy} from '../../../hooks/useReleaseCopy';
-export default function TemplateBrowseFilters({category,plan,onChange,isDark}:{category:string;plan:BrowsePlan;onChange:(category:string,plan:BrowsePlan)=>void;isDark:boolean}){
- const copy=useReleaseCopy(),text=isDark?'#F8FAFC':'#202124',border=isDark?'#756080':'#B2A0BC';
- const button=(id:string,label:string,selected:boolean,action:()=>void)=><TouchableOpacity key={id} accessibilityRole="button" accessibilityState={{selected}} onPress={action} style={{minHeight:44,justifyContent:'center',paddingHorizontal:12,borderWidth:1,borderColor:selected?'#8A4CAC':border,borderRadius:10,backgroundColor:selected?(isDark?'#42294F':'#EFE3F4'):'transparent'}}><Text style={{color:text,fontSize:13,fontWeight:selected?'700':'400'}}>{copy(label)}</Text></TouchableOpacity>;
- return <View style={{paddingBottom:10,gap:8}}><ScrollView horizontal accessibilityLabel={copy('Design category')} showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:20,gap:8}}>{BROWSE_CATEGORIES.map(item=>button(item.id,item.label,category===item.id,()=>onChange(item.id,plan)))}</ScrollView><View accessibilityLabel={copy('Design plan')} style={{flexDirection:'row',gap:8,paddingHorizontal:20}}>{(['all','free','pro'] as const).map(value=>button(value,value==='all'?'All plans':value==='free'?'Free':'Pro',plan===value,()=>onChange(category,value)))}</View></View>;
+import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { BROWSE_CATEGORIES, BrowsePlan } from '../../../lib/ecard/templateSelection';
+import { useReleaseCopy } from '../../../hooks/useReleaseCopy';
+import { ecardColors } from '../shared-theme';
+const SHORT: Record<string, string> = { 'business-services': 'Business', 'personal-creators': 'Personal', 'food-mobile': 'Food', 'real-estate': 'Real estate', 'faith-community': 'Community', 'politics-public-service': 'Campaign' };
+export default function TemplateBrowseFilters({ category, plan, showPlan = true, onChange, isDark }: { category: string; plan: BrowsePlan; showPlan?: boolean; onChange: (category: string, plan: BrowsePlan) => void; isDark: boolean }) {
+  const copy = useReleaseCopy(), c = ecardColors(isDark);
+  const chip = (id: string, label: string, selected: boolean, action: () => void) => <TouchableOpacity key={id} accessibilityRole="button" accessibilityState={{ selected }} onPress={action} style={[styles.chip, { backgroundColor: selected ? c.text : c.panel }]}><Text style={[styles.text, { color: selected ? c.panel : c.text }]}>{copy(label)}</Text></TouchableOpacity>;
+  return <ScrollView horizontal style={styles.root} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} accessibilityLabel={copy('Kind of card')}>
+    {showPlan && chip('free', 'Free only', plan === 'free', () => onChange(category, plan === 'free' ? 'all' : 'free'))}
+    {BROWSE_CATEGORIES.map(item => chip(item.id, SHORT[item.id] || item.label, category === item.id, () => onChange(item.id, plan)))}
+  </ScrollView>;
 }
+const styles = StyleSheet.create({ root: { flexGrow: 0 }, row: { gap: 8, paddingHorizontal: 20, paddingVertical: 4 }, chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 17, justifyContent: 'center' }, text: { fontSize: 15, fontWeight: '600' } });

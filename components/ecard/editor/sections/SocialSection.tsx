@@ -1,3 +1,4 @@
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
 /**
  * SocialSection -- Featured social icons (max 4) with URL input for each,
  * platform picker modal, and visibility toggle.
@@ -28,6 +29,7 @@ interface SocialSectionProps {
 const MAX_FEATURED = 4;
 
 export default function SocialSection({ isDark, isPro }: SocialSectionProps) {
+  const copy = useReleaseCopy();
   const { state, dispatch } = useEditor();
   const card = state.card;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -79,14 +81,14 @@ export default function SocialSection({ isDark, isPro }: SocialSectionProps) {
       {/* Show Social Icons Toggle */}
       <View style={[styles.toggleRow, { backgroundColor: toggleBg }]}>
         <Text style={[styles.toggleLabel, { color: textPrimary }]}>
-          Show social icons on card
+          {copy('Show social icons on card')}
         </Text>
         <Switch
           value={card.show_social_icons !== false}
           onValueChange={(v) =>
             dispatch({ type: 'SET_FIELD', field: 'show_social_icons', value: v })
           }
-          trackColor={{ false: isDark ? '#475569' : '#D1D5DB', true: '#00C853' }}
+          trackColor={{ false: isDark ? '#475569' : '#D1D5DB', true: '#6C2496' }}
           thumbColor="#FFFFFF"
         />
       </View>
@@ -132,7 +134,8 @@ export default function SocialSection({ isDark, isPro }: SocialSectionProps) {
                   ]}
                   value={social.url || ''}
                   onChangeText={(url) => handleUpdateUrl(social.platform, url)}
-                  placeholder={`${displayName} URL`}
+                  accessibilityLabel={displayName}
+                  placeholder={copy('Username or link')}
                   placeholderTextColor={placeholderColor}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -141,25 +144,19 @@ export default function SocialSection({ isDark, isPro }: SocialSectionProps) {
 
                 {/* Remove button */}
                 <TouchableOpacity
+                  accessibilityRole="button" accessibilityLabel={`${copy('Remove')}: ${displayName}`}
                   onPress={() => handleRemove(social.platform)}
                   activeOpacity={0.7}
                   style={styles.removeButton}
                   hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
                 >
-                  <Ionicons name="close-circle" size={22} color="#EF4444" />
+                  <Ionicons name="close" size={21} color={textSecondary} />
                 </TouchableOpacity>
               </View>
             );
           })}
         </View>
       )}
-
-      {/* Count indicator */}
-      <View style={styles.countRow}>
-        <Text style={[styles.countText, { color: textSecondary }]}>
-          {featuredSocials.length} / {MAX_FEATURED} selected
-        </Text>
-      </View>
 
       {/* Add button */}
       {featuredSocials.length < MAX_FEATURED && (
@@ -168,8 +165,8 @@ export default function SocialSection({ isDark, isPro }: SocialSectionProps) {
           activeOpacity={0.7}
           style={[styles.addButton, { borderColor: borderColor }]}
         >
-          <Ionicons name="add" size={18} color="#00C853" />
-          <Text style={styles.addButtonText}>Add Social</Text>
+          <Ionicons name="add" size={18} color={isDark ? '#D3A4EE' : '#6C2496'} />
+          <Text style={[styles.addButtonText, { color: isDark ? '#D3A4EE' : '#6C2496' }]}>{copy('Add Social')}</Text>
         </TouchableOpacity>
       )}
 
@@ -253,6 +250,6 @@ const styles = StyleSheet.create({
   addButtonText: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#00C853',
+    color: '#6C2496',
   },
 });

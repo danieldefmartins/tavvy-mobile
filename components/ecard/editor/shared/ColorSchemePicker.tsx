@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getTemplateById, ColorScheme } from '../../../../config/eCardTemplates';
 
-const ACCENT = '#00C853';
+const ACCENT = '#6C2496';
 
 interface ColorSchemePickerProps {
   templateId: string;

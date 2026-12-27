@@ -1,3 +1,4 @@
+import { useReleaseCopy } from '../../../../hooks/useReleaseCopy';
 /**
  * MobileBusinessSection -- mobile business configuration fields.
  * Only shown when template is mobile-business.
@@ -18,6 +19,7 @@ interface MobileBusinessSectionProps {
 }
 
 export default function MobileBusinessSection({ isDark }: MobileBusinessSectionProps) {
+  const copy = useReleaseCopy();
   const { state, dispatch } = useEditor();
   const card = state.card;
 

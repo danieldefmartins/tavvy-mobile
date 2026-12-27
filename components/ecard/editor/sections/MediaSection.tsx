@@ -448,8 +448,8 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
           onPress={handleGalleryAdd}
           activeOpacity={0.7}
         >
-          <Ionicons name={"add"} size={18} color="#00C853" />
-          <Text style={styles.addButtonText}>Add images · Pro</Text>
+          <Ionicons name={"add"} size={18} color={isDark ? '#D3A4EE' : '#6C2496'} />
+          <Text style={[styles.addButtonText, { color: isDark ? '#D3A4EE' : '#6C2496' }]}>{copy('Add images')} · Pro</Text>
         </TouchableOpacity>
       </View>
 
@@ -519,7 +519,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                         onPress={() => handleSetThumbnail(index)}
                         activeOpacity={0.7}
                       >
-                        <Ionicons name="image" size={12} color="#00C853" />
+                        <Ionicons name="image" size={12} color={isDark ? '#D3A4EE' : '#6C2496'} />
                         <Text style={styles.thumbnailButtonText}>
                           {video.thumbnail_url ? 'Change Thumbnail' : 'Set Thumbnail'}
                         </Text>
@@ -548,8 +548,8 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
           onPress={() => { if (requirePro()) setVideoModalOpen(true); }}
           activeOpacity={0.7}
         >
-          <Ionicons name="videocam" size={18} color="#00C853" />
-          <Text style={styles.addButtonText}>Add video · Pro</Text>
+          <Ionicons name="videocam" size={18} color={isDark ? '#D3A4EE' : '#6C2496'} />
+          <Text style={[styles.addButtonText, { color: isDark ? '#D3A4EE' : '#6C2496' }]}>{copy('Add video')} · Pro</Text>
         </TouchableOpacity>
       </View>
 
@@ -591,7 +591,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
             {/* Video type selector */}
             <View style={styles.typeSection}>
               <Text style={[styles.typeLabel, { color: textSecondary }]}>
-                Video Type
+                {copy('Video Type')}
               </Text>
               <View style={styles.typeRow}>
                 {VIDEO_TYPES.map((type) => {
@@ -602,11 +602,11 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                       style={[
                         styles.typeOption,
                         {
-                          borderColor: isSelected ? '#00C853' : borderColor,
+                          borderColor: isSelected ? '#6C2496' : borderColor,
                           backgroundColor: isSelected
                             ? isDark
-                              ? 'rgba(0,200,83,0.1)'
-                              : 'rgba(0,200,83,0.05)'
+                              ? 'rgba(108,36,150,0.35)'
+                              : 'rgba(108,36,150,0.07)'
                             : 'transparent',
                         },
                       ]}
@@ -616,15 +616,15 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                       <Ionicons
                         name={type.icon as any}
                         size={18}
-                        color={isSelected ? '#00C853' : textSecondary}
+                        color={isSelected ? '#6C2496' : textSecondary}
                       />
                       <Text
                         style={[
                           styles.typeOptionText,
-                          { color: isSelected ? '#00C853' : textSecondary },
+                          { color: isSelected ? '#6C2496' : textSecondary },
                         ]}
                       >
-                        {type.name}
+                        {copy(type.name)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -637,15 +637,15 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
               {videoType === 'tavvy_short' && (
                 <>
                   <Text style={[styles.typeLabel, { color: textSecondary }]}>
-                    Upload Video
+                    {copy('Upload Video')}
                   </Text>
                   <TouchableOpacity
                     style={[
                       styles.uploadButton,
                       {
-                        borderColor: uploading ? '#00C853' : borderColor,
+                        borderColor: uploading ? '#6C2496' : borderColor,
                         backgroundColor: uploading
-                          ? isDark ? 'rgba(0,200,83,0.08)' : 'rgba(0,200,83,0.04)'
+                          ? isDark ? 'rgba(108,36,150,0.3)' : 'rgba(108,36,150,0.05)'
                           : 'transparent',
                       },
                     ]}
@@ -654,11 +654,11 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                     activeOpacity={0.7}
                   >
                     {uploading ? (
-                      <ActivityIndicator size="small" color="#00C853" />
+                      <ActivityIndicator size="small" color="#6C2496" />
                     ) : (
                       <Ionicons name="cloud-upload" size={20} color={textSecondary} />
                     )}
-                    <Text style={[styles.uploadButtonText, { color: uploading ? '#00C853' : textSecondary }]}>
+                    <Text style={[styles.uploadButtonText, { color: uploading ? '#6C2496' : textSecondary }]}>
                       {uploading ? 'Uploading...' : 'Choose Video from Device'}
                     </Text>
                   </TouchableOpacity>
@@ -672,7 +672,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
               )}
 
               <Text style={[styles.typeLabel, { color: textSecondary }]}>
-                Video URL
+                {copy('Video URL')}
               </Text>
               <TextInput
                 style={[
@@ -710,7 +710,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                   styles.confirmButton,
                   {
                     backgroundColor: videoUrl.trim()
-                      ? '#00C853'
+                      ? '#6C2496'
                       : isDark
                         ? '#334155'
                         : '#E5E7EB',
@@ -754,7 +754,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
             {/* Header */}
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: textPrimary }]}>
-                Choose Cover Frame
+                {copy('Choose Cover Frame')}
               </Text>
               <TouchableOpacity
                 onPress={() => !uploadingThumbnail && setThumbnailModalOpen(false)}
@@ -766,7 +766,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
 
             {generatingThumbnails ? (
               <View style={styles.thumbLoading}>
-                <ActivityIndicator size="large" color="#00C853" />
+                <ActivityIndicator size="large" color="#6C2496" />
                 <Text style={[styles.thumbLoadingText, { color: textSecondary }]}>
                   Generating frames from video...
                 </Text>
@@ -786,7 +786,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
 
                 {/* Frame strip — tap to select */}
                 <Text style={[styles.thumbHint, { color: textSecondary }]}>
-                  Tap a frame to use as your video cover
+                  {copy('Tap a frame to use as your video cover')}
                 </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbStrip}>
                   {thumbnailFrames.map((frame, i) => (
@@ -795,7 +795,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                       style={[
                         styles.thumbStripItem,
                         {
-                          borderColor: i === selectedFrameIndex ? '#00C853' : borderColor,
+                          borderColor: i === selectedFrameIndex ? '#6C2496' : borderColor,
                           borderWidth: i === selectedFrameIndex ? 2 : 1,
                         },
                       ]}
@@ -821,7 +821,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                   >
                     <Ionicons name="images-outline" size={16} color={textSecondary} />
                     <Text style={[styles.thumbUploadText, { color: textSecondary }]}>
-                      Upload Image
+                      {copy('Upload Image')}
                     </Text>
                   </TouchableOpacity>
 
@@ -829,7 +829,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                     style={[
                       styles.thumbConfirmBtn,
                       {
-                        backgroundColor: selectedFrameIndex >= 0 ? '#00C853' : (isDark ? '#334155' : '#E5E7EB'),
+                        backgroundColor: selectedFrameIndex >= 0 ? '#6C2496' : (isDark ? '#334155' : '#E5E7EB'),
                       },
                     ]}
                     onPress={() => {
@@ -846,7 +846,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                       <>
                         <Ionicons name="checkmark" size={18} color={selectedFrameIndex >= 0 ? '#FFFFFF' : textSecondary} />
                         <Text style={[styles.thumbConfirmText, { color: selectedFrameIndex >= 0 ? '#FFFFFF' : textSecondary }]}>
-                          Set as Cover
+                          {copy('Set as Cover')}
                         </Text>
                       </>
                     )}
@@ -966,7 +966,7 @@ const styles = StyleSheet.create({
   addButtonText: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#00C853',
+    color: '#6C2496',
   },
 
   // -- Modal --
@@ -1120,7 +1120,7 @@ const styles = StyleSheet.create({
   thumbnailButtonText: {
     fontSize: 11,
     fontWeight: '500',
-    color: '#00C853',
+    color: '#6C2496',
   },
 
   // -- Frame picker modal --

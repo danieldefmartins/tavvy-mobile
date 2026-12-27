@@ -27,7 +27,7 @@ import { EditorProvider, useEditor } from '../../lib/ecard/EditorContext';
 import { useECardEntitlement } from '../../hooks/useECardEntitlement';
 import CardStudioLayout from '../../components/ecard/editor/CardStudioLayout';
 
-const ACCENT = '#00C853';
+const ACCENT = '#6C2496';
 
 // ── Inner shell (must be inside EditorProvider) ───────────────────────────────
 
@@ -86,7 +86,7 @@ function EditorShell() {
             if (navigation.canGoBack()) {
               navigation.goBack();
             } else {
-              navigation.navigate('ECardHome');
+              navigation.navigate('ECardHub');
             }
           }}
         >
@@ -109,11 +109,8 @@ function EditorShell() {
         if (navigation.canGoBack()) {
           navigation.goBack();
         } else {
-          navigation.navigate('ECardHome');
+          navigation.navigate('ECardHub');
         }
-      }}
-      onPreview={() => {
-        navigation.navigate('ECardPreview', { cardId, studioPreview: true, cardData: state.card, links: state.links, pendingUploads: state.pendingUploads.size });
       }}
     />
   );

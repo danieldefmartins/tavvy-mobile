@@ -53,7 +53,7 @@ export default function AdvancedSection({ isDark, isPro }: AdvancedSectionProps)
       {/* ===== Professional Badges ===== */}
       <View style={styles.block}>
         <Text style={[styles.subHeading, { color: rowText }]}>
-          Professional Badges
+          {copy('Professional Badges')}
         </Text>
 
         <ToggleRow
@@ -194,7 +194,7 @@ function ToggleRow({
         onValueChange={onToggle}
         trackColor={{
           false: isDark ? '#475569' : '#D1D5DB',
-          true: '#00C853',
+          true: '#6C2496',
         }}
         thumbColor="#FFFFFF"
       />
