@@ -53,8 +53,6 @@ import CruiseDirectoryScreen from './screens/CruiseDirectoryScreen';
 import UniverseLandingScreen from './screens/UniverseLandingScreen';
 
 import UniversalAddScreenV3 from './screens/UniversalAddScreenV3';
-import AddPlaceScreen from './screens/AddPlaceScreen';
-import BusinessCardScannerScreen from './screens/BusinessCardScannerScreen';
 
 import AtlasHomeScreen from './screens/AtlasHomeScreen';
 import ArticleDetailScreen from './screens/ArticleDetailScreen';
@@ -101,23 +99,6 @@ import RealtorsBrowseScreen from './screens/RealtorsBrowseScreen';
 import RealtorDetailScreen from './screens/RealtorDetailScreen';
 
 // ========== REALTOR MATCH QUESTIONNAIRE SCREENS ==========
-import RealtorMatchStartScreen from './screens/RealtorMatchStartScreen';
-import RealtorMatchQ1Screen from './screens/RealtorMatchQ1Screen';
-import RealtorMatchQ2Screen from './screens/RealtorMatchQ2Screen';
-import RealtorMatchQ3Screen from './screens/RealtorMatchQ3Screen';
-import {
-  RealtorMatchQ4Screen,
-  RealtorMatchQ5Screen,
-  RealtorMatchQ6Screen,
-  RealtorMatchQ7Screen,
-  RealtorMatchQ8Screen,
-  RealtorMatchQ9Screen,
-  RealtorMatchQ10Screen,
-  RealtorMatchQ11Screen,
-  RealtorMatchQ12Screen,
-} from './screens/RealtorMatchQ4to12Screens';
-import RealtorMatchContactScreen from './screens/RealtorMatchContactScreen';
-import RealtorMatchCompleteScreen from './screens/RealtorMatchCompleteScreen';
 
 // ========== MISSING SCREENS (Referenced but not in navigation) ==========
 import SettingsScreen from './screens/SettingsScreen';
@@ -229,12 +210,6 @@ function HomeStack() {
       <HomeStackNav.Screen name="RideDetails" component={RideDetailsScreen} />
       <HomeStackNav.Screen name="RVCampingBrowse" component={RVCampingBrowseScreen} />
       <HomeStackNav.Screen name="CitiesBrowse">{props => <CitiesBrowseScreen {...props} />}</HomeStackNav.Screen>
-      {/* Business Card Scanner - accessible from AddPlaceScreen */}
-      <HomeStackNav.Screen 
-        name="BusinessCardScanner" 
-        component={BusinessCardScannerScreen}
-        options={{ presentation: 'modal' }}
-      />
       {/* Story & Discovery Screens */}
       <HomeStackNav.Screen 
         name="StoryUpload" 
@@ -319,14 +294,8 @@ function AppsStack({ route }: any) {
 
       {/* Create functionality moved to Menu */}
       <MenuStackNav.Screen name="UniversalAdd" component={UniversalAddScreenV3} />
-      <MenuStackNav.Screen name="AddPlace" component={AddPlaceScreen} />
+      <MenuStackNav.Screen name="AddPlace" component={UniversalAddScreenV3} />
       
-      {/* Business Card Scanner - accessible from AddPlaceScreen */}
-      <MenuStackNav.Screen 
-        name="BusinessCardScanner" 
-        component={BusinessCardScannerScreen}
-        options={{ presentation: 'modal' }}
-      />
       
       {/* Realtors Hub accessible from Apps */}
       <MenuStackNav.Screen name="RealtorsHub" component={RealtorsHubScreen} />
@@ -334,21 +303,6 @@ function AppsStack({ route }: any) {
       <MenuStackNav.Screen name="RealtorDetail" component={RealtorDetailScreen} />
       
       {/* Realtor Match Questionnaire Flow */}
-      <MenuStackNav.Screen name="RealtorMatchStart" component={RealtorMatchStartScreen} />
-      <MenuStackNav.Screen name="RealtorMatchQ1" component={RealtorMatchQ1Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ2" component={RealtorMatchQ2Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ3" component={RealtorMatchQ3Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ4" component={RealtorMatchQ4Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ5" component={RealtorMatchQ5Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ6" component={RealtorMatchQ6Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ7" component={RealtorMatchQ7Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ8" component={RealtorMatchQ8Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ9" component={RealtorMatchQ9Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ10" component={RealtorMatchQ10Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ11" component={RealtorMatchQ11Screen} />
-      <MenuStackNav.Screen name="RealtorMatchQ12" component={RealtorMatchQ12Screen} />
-      <MenuStackNav.Screen name="RealtorMatchContact" component={RealtorMatchContactScreen} />
-      <MenuStackNav.Screen name="RealtorMatchComplete" component={RealtorMatchCompleteScreen} />
       
       {/* Pro Dashboard accessible from Menu */}
       <MenuStackNav.Screen name="ProsDashboard" component={ProsDashboardScreen} />

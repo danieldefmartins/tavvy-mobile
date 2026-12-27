@@ -157,14 +157,7 @@ const APP_TILES: AppTile[] = [
     gradientColors: ['#34D399', '#00C2CB'],
     route: 'UniversalAdd',
   },
-  {
-    id: 'realtors',
-    name: 'Realtors',
-    icon: 'home',
-    iconType: 'ionicons',
-    gradientColors: ['#14B8A6', '#0D9488'],
-    route: 'RealtorsHub',
-  },
+  // Realtors comes back here when the first one joins; an empty list helps nobody.
   {
     id: 'happening',
     name: 'Happening',

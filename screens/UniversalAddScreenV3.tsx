@@ -89,7 +89,7 @@ export default function UniversalAddScreenV3() {
     try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error('denied'); const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), address = await addressAt(coords.latitude, coords.longitude); setLocating(false); void pickAddress(address); }
     catch { setLocating(false); setProblem('We could not find where you are. Type the address instead.'); }
   };
-  const signIn = () => navigation.navigate('Login', { returnTo: 'UniversalAdd', returnParams: { ...(route.params || {}), continue: true } });
+  const signIn = () => navigation.navigate('Login', { returnTo: route.name, returnParams: { ...(route.params || {}), continue: true } });
   const addPhotos = async () => {
     setProblem('');
     try { const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.8, allowsMultipleSelection: true, selectionLimit: 10 - form.photos.length }); if (!result.canceled) setForm(value => ({ ...value, photos: [...value.photos, ...result.assets.map(asset => asset.uri)].slice(0, 10) })); }
