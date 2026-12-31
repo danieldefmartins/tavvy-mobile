@@ -1344,6 +1344,17 @@
     "goBack": "Voltar"
   },
   "release": {
+    "menuTextMode": "Texto",
+    "universePage1": "Parques e áreas",
+    "universePage2": "Adicione o primeiro lugar",
+    "universePage3": "Conte como foi para você",
+    "universePage4": "Em números",
+    "universePage5": "Sugerir uma mudança",
+    "universePage6": "O que devemos mudar?",
+    "universePage7": "Atrações",
+    "universePage8": "Personagens",
+    "universePage9": "Espetáculos",
+    "universePage10": "Fogos de artifício",
     "cruiseToolTitle": "Cruzeiros",
     "cruiseToolDescription": "Explore navios de cruzeiros marítimos, fluviais e de expedição.",
     "navDiscover": "Descobrir",

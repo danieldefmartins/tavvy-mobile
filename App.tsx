@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import './i18n'; // Initialize i18n on app start
 import { loadSavedLanguage } from './i18n';
 import { View, Text, StyleSheet } from 'react-native';
+import './lib/rtlText';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -129,7 +130,6 @@ import BusinessStoryModerationScreen from './screens/BusinessStoryModerationScre
 // ========== ECARD TEMPLATE SCREENS ==========
 import ECardTemplateGalleryScreen from './screens/ECardTemplateGalleryScreen';
 import ECardColorPickerScreen from './screens/ECardColorPickerScreen';
-import ECardMultiPageUpgradeScreen from './screens/ECardMultiPageUpgradeScreen';
 import ECardBlockBuilderScreen from './screens/ECardBlockBuilderScreen';
 
 // ========== NEW ECARD LINKTREE-STYLE SCREENS ==========
@@ -331,7 +331,6 @@ function AppsStack({ route }: any) {
       <MenuStackNav.Screen name="ECardTemplateGallery" component={ECardTemplateGalleryScreen} />
       <MenuStackNav.Screen name="ECardColorPicker" component={ECardColorPickerScreen} />
       <MenuStackNav.Screen name="ECardBlockBuilder" component={ECardBlockBuilderScreen} />
-      <MenuStackNav.Screen name="ECardMultiPageUpgrade" component={ECardMultiPageUpgradeScreen} />
       <MenuStackNav.Screen name="CreateDigitalCard" component={CreateDigitalCardScreen} />
       <MenuStackNav.Screen name="MyDigitalCard" component={MyDigitalCardScreen} />
       <MenuStackNav.Screen name="MyCards" component={MyCardsScreen} />

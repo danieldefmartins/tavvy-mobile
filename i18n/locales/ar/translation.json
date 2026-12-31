@@ -1344,6 +1344,17 @@
     "goBack": "رجوع"
   },
   "release": {
+    "menuTextMode": "نص",
+    "universePage1": "الحدائق والمناطق",
+    "universePage2": "أضف أول مكان",
+    "universePage3": "أخبر الناس كيف كانت تجربتك",
+    "universePage4": "بالأرقام",
+    "universePage5": "اقترح تعديلًا",
+    "universePage6": "ما الذي يجب أن نغيّره؟",
+    "universePage7": "المعالم",
+    "universePage8": "الشخصيات",
+    "universePage9": "العروض",
+    "universePage10": "الألعاب النارية",
     "cruiseToolTitle": "الرحلات البحرية",
     "cruiseToolDescription": "استكشف سفن الرحلات البحرية والنهرية والاستكشافية.",
     "navDiscover": "اكتشف",

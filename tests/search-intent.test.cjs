@@ -120,3 +120,10 @@ test('named demo fallback requires an exact query and complete empty lookup, nev
  assert.equal(shouldOfferDemoRestaurant('Trattoria Roma',[]),false);
  assert.equal(shouldOfferDemoRestaurant('Trattoria Tavvy in Boston, MA',[]),false);
 });
+
+test('places that have closed are left out; a failed check hides nothing', async () => {
+  const found = ['open','gone'].map(key => ({ id: 'fsq:'+key, fsq_place_id: key, name: key+' pizza', locality:'Boston', region:'MA', country:'US', category:'Pizzeria', ...point }));
+  const run = closed => searchAcrossProviders('pizza boston', 10, {}, { database: async () => [], index: async () => ({ places: found }), closed });
+  assert.deepEqual([...(await run(async () => new Set(['gone']))).places].map(place => place.source_id), ['open']);
+  assert.equal((await run(async () => new Set())).places.length, 2);
+});

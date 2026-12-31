@@ -15,12 +15,12 @@ import {
   Image,
   Modal,
   StatusBar,
-  SafeAreaView,
   ActivityIndicator,
   Animated,
   Alert,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Video, ResizeMode } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
@@ -185,7 +185,7 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
       <StatusBar barStyle="light-content" backgroundColor="#000" />
       <View style={styles.container}>
         {/* Progress bars */}
-        <SafeAreaView style={styles.progressContainer}>
+        <SafeAreaView edges={['top']} style={styles.progressContainer}>
           <View style={styles.progressBars}>
             {stories.map((_, index) => (
               <View key={index} style={styles.progressBarBackground}>
@@ -210,7 +210,7 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
         </SafeAreaView>
 
         {/* Header */}
-        <SafeAreaView style={styles.header}>
+        <SafeAreaView edges={['top']} style={styles.header}>
           <View style={styles.headerContent}>
             <View style={styles.headerLeft}>
               {placeImage ? (

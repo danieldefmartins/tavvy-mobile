@@ -45,26 +45,38 @@ export async function searchDatabase(intent: SearchIntent, limit: number, includ
     }));
   };
   const responses = await Promise.allSettled([request(false, true), request(false), ...(includeFsq ? [request(true)] : [])]);
-  if (responses.every(result => result.status === 'rejected')) throw new Error('Place search is temporarily unavailable.');
+  if (responses.every(result => result.status === 'rejected')) throw new Error('Search is temporarily unavailable.');
   return mergeSearchResults(responses.flatMap(result => result.status === 'fulfilled' ? result.value : []), intent, limit);
 }
 
+/** The search index still lists places that have closed. Returns those IDs; if the check fails nothing is hidden. */
+export async function closedPlaceIds(ids: string[], client: any = supabase): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  try {
+    const { data } = await client.from('fsq_places_raw').select('fsq_place_id').in('fsq_place_id', ids).not('date_closed', 'is', null);
+    return new Set((data || []).map((row: any) => row.fsq_place_id));
+  } catch { return new Set(); }
+}
+
 export interface PlaceSearchResponse { places: SearchPlace[]; intent: SearchIntent; partial: boolean }
-export async function searchAcrossProviders(query: string, limit = 50, context: SearchContext = {}, dependencies: { database?: typeof searchDatabase; index?: typeof searchIndex } = {}): Promise<PlaceSearchResponse> {
+export async function searchAcrossProviders(query: string, limit = 50, context: SearchContext = {}, dependencies: { database?: typeof searchDatabase; index?: typeof searchIndex; closed?: typeof closedPlaceIds } = {}): Promise<PlaceSearchResponse> {
   const intent = resolveSearchIntent(query, context);
   if (intent.needsLocation) throw new SearchLocationRequired('Allow location access or enter a city.');
   const take = Math.max(1, Math.min(50, limit));
-  const database = dependencies.database || searchDatabase, index = dependencies.index || searchIndex;
+  const database = dependencies.database || searchDatabase, index = dependencies.index || searchIndex, closed = dependencies.closed || closedPlaceIds;
   const responses = await Promise.allSettled([
     database(intent, Math.min(150, take * 3), false),
     index({ query: intent.query, locality: intent.city, region: intent.region, country: intent.country,
-      latitude: intent.coordinates?.latitude, longitude: intent.coordinates?.longitude, radiusKm: intent.coordinates ? intent.radiusKm : undefined, limit: Math.min(150, take * 3) }),
+      latitude: intent.coordinates?.latitude, longitude: intent.coordinates?.longitude, radiusKm: intent.coordinates ? intent.radiusKm : undefined, limit: Math.min(150, take * 3) }).then(async found => {
+      const gone = await closed(found.places.map(place => place.fsq_place_id).filter(Boolean));
+      return gone.size ? { ...found, places: found.places.filter(place => !gone.has(place.fsq_place_id)) } : found;
+    }),
   ]);
   let canonical = responses[0].status === 'fulfilled' ? responses[0].value : [];
   // Provider failure falls back to the same geographic scope and preserves Tavvy-created places.
   if (responses[1].status === 'rejected') {
     try { canonical = [...canonical, ...await database(intent, Math.min(150, take * 3), true)]; }
-    catch { if (responses[0].status === 'rejected') throw new Error('Place search is temporarily unavailable.'); }
+    catch { if (responses[0].status === 'rejected') throw new Error('Search is temporarily unavailable.'); }
   }
   const indexed: SearchPlace[] = responses[1].status === 'fulfilled' ? responses[1].value.places.map(p => ({
     ...p, id: canonicalPlaceId(p.id), source: canonicalPlaceId(p.id).startsWith('fsq:') ? 'fsq_raw' : 'places', source_id: p.fsq_place_id,

@@ -1344,6 +1344,17 @@
     "goBack": "Zurück"
   },
   "release": {
+    "menuTextMode": "Text",
+    "universePage1": "Parks und Bereiche",
+    "universePage2": "Füge den ersten Ort hinzu",
+    "universePage3": "Erzähl, wie es für dich war",
+    "universePage4": "In Zahlen",
+    "universePage5": "Änderung vorschlagen",
+    "universePage6": "Was sollen wir ändern?",
+    "universePage7": "Attraktionen",
+    "universePage8": "Figuren",
+    "universePage9": "Vorführungen",
+    "universePage10": "Feuerwerk",
     "cruiseToolTitle": "Kreuzfahrten",
     "cruiseToolDescription": "Entdecke Hochsee-, Fluss- und Expeditionsschiffe.",
     "navDiscover": "Entdecken",

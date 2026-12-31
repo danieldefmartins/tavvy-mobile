@@ -9,10 +9,10 @@ export async function lookupPlaceDetails(identifier: unknown, client: any, getIn
   if (!id) return null;
   const provider = id.startsWith('fsq:');
   const raw = provider ? id.slice(4) : id;
-  const read = async (query: any) => {
+  const read = async (query: any, copies = false) => {
     const { data, error } = await query.limit(2);
     if (error) throw new Error('Place details are temporarily unavailable. Please try again.');
-    if ((data?.length || 0) > 1) throw new Error('This place could not be identified. Please choose another search result.');
+    if (!copies && (data?.length || 0) > 1) throw new Error('This place could not be identified. Please choose another search result.');
     return data?.[0] || null;
   };
   let query = client.from('places').select('*').eq(provider ? 'source_id' : isCanonicalPlaceId(raw) ? 'id' : 'slug', raw);
@@ -33,7 +33,8 @@ export async function lookupPlaceDetails(identifier: unknown, client: any, getIn
     };
   }
   if (!provider) return null;
-  row = await read(client.from('fsq_places_raw').select('*').eq('fsq_place_id', raw));
+  // The outside directory holds many places twice, with the same ID and the same details: either copy is right.
+  row = await read(client.from('fsq_places_raw').select('*').eq('fsq_place_id', raw), true);
   if (row?.date_closed) return null;
   if (!row && getIndexedPlace) {
     const indexed = await getIndexedPlace(raw);

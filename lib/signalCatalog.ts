@@ -228,7 +228,7 @@ export async function loadPlaceSignalCategory(db: any, identifier: string): Prom
   if (data?.tavvy_category || data?.tavvy_subcategory) return { primary: data.tavvy_category || 'other', subcategory: data.tavvy_subcategory || undefined };
   const rawId = data?.source_type === 'fsq' && data?.source_id ? data.source_id : !isUuid ? identifier : null;
   if (rawId) {
-    const { data: raw, error: rawError } = await db.from('fsq_places_raw').select('fsq_category_labels').eq('fsq_place_id', rawId).maybeSingle();
+    const { data: raw, error: rawError } = await db.from('fsq_places_raw').select('fsq_category_labels').eq('fsq_place_id', rawId).limit(1).maybeSingle();
     if (rawError) throw rawError;
     const labels = Array.isArray(raw?.fsq_category_labels) ? raw.fsq_category_labels : [];
     for (const label of labels) {

@@ -1344,6 +1344,17 @@
     "goBack": "뒤로 가기"
   },
   "release": {
+    "menuTextMode": "글자",
+    "universePage1": "공원 및 구역",
+    "universePage2": "첫 장소 추가하기",
+    "universePage3": "어땠는지 알려 주세요",
+    "universePage4": "숫자로 보기",
+    "universePage5": "수정 제안하기",
+    "universePage6": "무엇을 바꿔야 할까요?",
+    "universePage7": "명소",
+    "universePage8": "캐릭터",
+    "universePage9": "공연",
+    "universePage10": "불꽃놀이",
     "cruiseToolTitle": "크루즈",
     "cruiseToolDescription": "해양, 강, 탐험 크루즈 선박을 둘러보세요.",
     "navDiscover": "발견",

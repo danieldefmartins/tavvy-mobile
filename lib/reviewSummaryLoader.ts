@@ -12,7 +12,8 @@ export async function loadReviewSummaries(
       (options.load || fetchEvidenceForPlaces)(places),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Review read timed out')), options.timeoutMs ?? 20000); }),
     ]);
-    return Object.fromEntries(places.map(place => [place.id, buildPlaceReviewSummary(evidence.get(place.id), place)]));
+    // A place only in the outside directory cannot have reviews yet: say "Be the first", not "unavailable".
+    return Object.fromEntries(places.map(place => [place.id, buildPlaceReviewSummary(evidence.get(place.id), place, place.id.startsWith('fsq:') ? 'empty' : undefined)]));
   } catch {
     return Object.fromEntries(places.map(place => [place.id, buildPlaceReviewSummary(null, place, 'unavailable')]));
   } finally {

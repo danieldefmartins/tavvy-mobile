@@ -1344,6 +1344,17 @@
     "goBack": "Indietro"
   },
   "release": {
+    "menuTextMode": "Testo",
+    "universePage1": "Parchi e aree",
+    "universePage2": "Aggiungi il primo luogo",
+    "universePage3": "Racconta com'è stato per te",
+    "universePage4": "In numeri",
+    "universePage5": "Suggerisci una modifica",
+    "universePage6": "Che cosa dovremmo cambiare?",
+    "universePage7": "Attrazioni",
+    "universePage8": "Personaggi",
+    "universePage9": "Spettacoli",
+    "universePage10": "Fuochi d'artificio",
     "cruiseToolTitle": "Crociere",
     "cruiseToolDescription": "Esplora navi da crociera oceaniche, fluviali e da spedizione.",
     "navDiscover": "Scopri",

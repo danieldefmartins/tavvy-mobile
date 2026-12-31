@@ -1344,6 +1344,17 @@
     "goBack": "Quay lại"
   },
   "release": {
+    "menuTextMode": "Chữ",
+    "universePage1": "Công viên và khu vực",
+    "universePage2": "Thêm địa điểm đầu tiên",
+    "universePage3": "Hãy kể trải nghiệm của bạn",
+    "universePage4": "Qua các con số",
+    "universePage5": "Đề xuất thay đổi",
+    "universePage6": "Chúng tôi nên thay đổi gì?",
+    "universePage7": "Điểm tham quan",
+    "universePage8": "Nhân vật",
+    "universePage9": "Buổi diễn",
+    "universePage10": "Pháo hoa",
     "cruiseToolTitle": "Du thuyền",
     "cruiseToolDescription": "Khám phá tàu du lịch biển, sông và thám hiểm.",
     "navDiscover": "Khám phá",

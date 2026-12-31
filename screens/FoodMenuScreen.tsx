@@ -1,6 +1,6 @@
 /** Find a dish, or a restaurant that shares its menu. Same as the website. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Keyboard, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import { Chip, Chips, Field, Hint, Main, Note, Quiet, StepScreen, Title, useStepColors } from '../components/steps/StepScreen';
@@ -54,7 +54,7 @@ export default function FoodMenuScreen() {
     {!center && <Field accessibilityLabel={copy('City or ZIP code')} placeholder={copy('City or ZIP code')} maxLength={120} returnKeyType="search" value={city} onChangeText={setCity} onSubmitEditing={() => void search()} />}
     <Chips><Chip text={copy(locating ? 'Finding you…' : 'Near me')} on={!!center} onPress={() => { if (!locating) void nearby(); }} />{!!center && FAR[unit === 'km' ? 'km' : 'miles'].map(([km, shown]) => <Chip key={km} text={`${shown} ${unit === 'km' ? 'km' : 'mi'}`} on={radius === km} onPress={() => { setRadius(km); void search(false, { radius: km }); }} />)}</Chips>
     {refused && <Note>{copy('Your phone is not sharing your location. Type a town instead.')}</Note>}
-    <Main text={copy('Search')} disabled={loading} onPress={() => void search()} /><View style={{ height: 22 }} />
+    <Main text={copy('Search')} disabled={loading} onPress={() => { Keyboard.dismiss(); void search(); }} /><View style={{ height: 22 }} />
     {!!error && <Note>{copy(error)}</Note>}
     {!loading && !error && !found && <Note>{copy(restaurants ? 'No menus here yet. Try another town.' : 'No dishes found. Try another word or another town.')}</Note>}
     {restaurants ? places.map(place => card(place.place_id, place.cover_image_url, place.place_name, () => navigation.navigate('MenuGallery', { placeId: place.place_id, placeName: place.place_name, view: 'list' }), <>{!!where(place) && <Text style={body}>{where(place)}</Text>}{place.sample_dishes.length > 0 && <Text style={{ ...body, color: c.text }}>{place.sample_dishes.join(' · ')}</Text>}</>))

@@ -1344,6 +1344,17 @@
     "goBack": "ย้อนกลับ"
   },
   "release": {
+    "menuTextMode": "ข้อความ",
+    "universePage1": "สวนสนุกและโซน",
+    "universePage2": "เพิ่มสถานที่แรก",
+    "universePage3": "เล่าให้ฟังว่าเป็นอย่างไร",
+    "universePage4": "ตัวเลขสรุป",
+    "universePage5": "แนะนำการแก้ไข",
+    "universePage6": "เราควรเปลี่ยนอะไร",
+    "universePage7": "สถานที่น่าสนใจ",
+    "universePage8": "ตัวละคร",
+    "universePage9": "การแสดง",
+    "universePage10": "ดอกไม้ไฟ",
     "cruiseToolTitle": "เรือสำราญ",
     "cruiseToolDescription": "สำรวจเรือสำราญในมหาสมุทร แม่น้ำ และเรือสำรวจ",
     "navDiscover": "ค้นพบ",

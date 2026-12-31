@@ -667,3 +667,18 @@ place has stories, wrapped in `components/StoryActionRing.tsx` — a slowly rota
 `expo-linear-gradient` ring in the logo colours (#00AAB4 → #8A05BE → #58D9DE) that mirrors the
 web `.story-ring`; tapping opens the story viewer. (`StoryRing` for avatars in the stories row
 is unchanged.) TypeScript clean; no device run in this batch.
+
+## 1.0.2 (34) phone check — December 31, for internal TestFlight only
+
+Checked in the iPhone simulator (Release build, signed out) on a large iPhone, iPhone SE and iPad, in
+English, Portuguese, Spanish and Arabic, light and dark, and without internet. Fixed: start-up crash with the
+iOS 27 SDK (scene life cycle in `ios/Tavvy/AppDelegate.swift`), places with doubled rows in `fsq_places_raw`
+that did not open, closed places in search, map zoom after a search, categories without a location, the
+Universe pages (dark mode, words, edges), Arabic text side (`lib/rtlText.ts`), restore purchases on the Pros
+page, permission texts, and clear messages without internet. The unreachable external eCard payment screen
+was removed. TypeScript is clean; 48 of 54 test files pass, and the 6 that fail also failed in 1.0.1.
+
+Not tested: everything that needs an account (posting a review, saving, messages, real purchases, account
+deletion). Not deployed: no database, server or App Store release change was made. Still needed on the
+server: event review functions, `user_place_follows`, `user_preferences`, `story_view_events`,
+`story_share_events` and `discovery_events`; `resolve_review_place` must accept doubled place rows.

@@ -61,6 +61,8 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "Tavvy uses your location to show nearby places and let you review locations around you.",
         "NSCameraUsageDescription": "Tavvy uses the camera so you can add photos to reviews and places.",
+        "NSContactsUsageDescription": "Tavvy adds a card or a business to your contacts when you tap Add to contacts.",
+        "NSMicrophoneUsageDescription": "Tavvy records sound when you film a video story.",
         "NSPhotoLibraryUsageDescription": "Tavvy allows you to select photos to add to reviews and experiences.",
         "NSPhotoLibraryAddUsageDescription": "Tavvy saves photos you upload with your permission.",
         "UIStatusBarStyle": "UIStatusBarStyleLightContent"

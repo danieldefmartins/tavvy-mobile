@@ -1344,6 +1344,17 @@
     "goBack": "Geri dön"
   },
   "release": {
+    "menuTextMode": "Metin",
+    "universePage1": "Parklar ve alanlar",
+    "universePage2": "İlk yeri ekle",
+    "universePage3": "Senin için nasıldı, anlat",
+    "universePage4": "Rakamlarla",
+    "universePage5": "Değişiklik öner",
+    "universePage6": "Neyi değiştirelim?",
+    "universePage7": "Eğlence yerleri",
+    "universePage8": "Karakterler",
+    "universePage9": "Gösteriler",
+    "universePage10": "Havai fişekler",
     "cruiseToolTitle": "Gemi Turları",
     "cruiseToolDescription": "Okyanus, nehir ve keşif gemilerini keşfedin.",
     "navDiscover": "Keşfet",

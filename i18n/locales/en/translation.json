@@ -1379,6 +1379,17 @@
     "notCrew": "You're not set up as a crew member yet."
   },
   "release": {
+    "menuTextMode": "Text",
+    "universePage1": "Parks & Areas",
+    "universePage2": "Add the first place",
+    "universePage3": "Tell people how it was for you",
+    "universePage4": "In numbers",
+    "universePage5": "Suggest a change",
+    "universePage6": "What should we change?",
+    "universePage7": "Attractions",
+    "universePage8": "Characters",
+    "universePage9": "Shows",
+    "universePage10": "Fireworks",
     "cruiseToolTitle": "Cruises",
     "cruiseToolDescription": "Explore ocean, river and expedition ships.",
     "navDiscover": "Discover",

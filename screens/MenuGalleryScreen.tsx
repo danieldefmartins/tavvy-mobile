@@ -35,6 +35,7 @@ import design from '../config/design.json';
 import { supabase } from '../lib/supabaseClient';
 import { withScreenErrorBoundary } from '../components/ScreenErrorBoundary';
 import { Hint, Main, Note, Quiet, StepScreen, Title } from '../components/steps/StepScreen';
+import { useTranslation } from 'react-i18next';
 import { useReleaseCopy } from '../hooks/useReleaseCopy';
 
 // ===== TYPES =====
@@ -118,7 +119,7 @@ const PERIOD_LABELS: Record<MealPeriod, string> = {
 };
 
 function MenuGalleryScreen() {
-  const navigation = useNavigation<any>(), copy = useReleaseCopy();
+  const navigation = useNavigation<any>(), copy = useReleaseCopy(), { t } = useTranslation();
   const { width: SCREEN_WIDTH, height, fontScale } = useWindowDimensions();
   const { isDark } = useThemeContext();
   const [stageHeight, setStageHeight] = useState(height);
@@ -362,7 +363,7 @@ function MenuGalleryScreen() {
 
   const viewSwitch = appearance.guestMenus === 'both' && <View style={[styles.viewSwitch, { borderColor: photoMode ? 'rgba(255,255,255,0.3)' : palette.border, backgroundColor: photoMode ? 'rgba(0,0,0,0.45)' : 'transparent' }]}>
     {([['list', 'Text', 'Text menu'], ['photos', 'Photos', 'Photo menu']] as const).map(([mode, label, name]) => { const on = viewMode === mode; return <TouchableOpacity key={mode} accessibilityRole="button" accessibilityLabel={copy(name)} accessibilityState={{ selected: on }} onPress={() => setViewMode(mode)}
-      style={[styles.viewOption, on && { backgroundColor: photoMode ? '#fff' : '#28251F' }]}><Text style={{ fontSize: 15, fontWeight: '600', color: photoMode ? (on ? '#111' : '#fff') : on ? '#fff' : palette.text }}>{copy(label)}</Text></TouchableOpacity>; })}
+      style={[styles.viewOption, on && { backgroundColor: photoMode ? '#fff' : '#28251F' }]}><Text style={{ fontSize: 15, fontWeight: '600', color: photoMode ? (on ? '#111' : '#fff') : on ? '#fff' : palette.text }}>{mode === 'list' ? t('release.menuTextMode', { defaultValue: 'Text' }) : copy(label)}</Text></TouchableOpacity>; })}
   </View>;
 
   if (photoMode) {

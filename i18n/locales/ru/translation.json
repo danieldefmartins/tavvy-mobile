@@ -1344,6 +1344,17 @@
     "goBack": "Назад"
   },
   "release": {
+    "menuTextMode": "Текст",
+    "universePage1": "Парки и зоны",
+    "universePage2": "Добавьте первое место",
+    "universePage3": "Расскажите, как всё прошло",
+    "universePage4": "В цифрах",
+    "universePage5": "Предложить изменение",
+    "universePage6": "Что нам изменить?",
+    "universePage7": "Аттракционы",
+    "universePage8": "Персонажи",
+    "universePage9": "Представления",
+    "universePage10": "Фейерверки",
     "cruiseToolTitle": "Круизы",
     "cruiseToolDescription": "Откройте для себя морские, речные и экспедиционные суда.",
     "navDiscover": "Открыть",

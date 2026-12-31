@@ -1344,6 +1344,17 @@
     "goBack": "वापस जाएँ"
   },
   "release": {
+    "menuTextMode": "टेक्स्ट",
+    "universePage1": "पार्क और क्षेत्र",
+    "universePage2": "पहली जगह जोड़ें",
+    "universePage3": "बताएं कि आपका अनुभव कैसा रहा",
+    "universePage4": "आंकड़ों में",
+    "universePage5": "बदलाव सुझाएं",
+    "universePage6": "हमें क्या बदलना चाहिए?",
+    "universePage7": "आकर्षण",
+    "universePage8": "किरदार",
+    "universePage9": "शो",
+    "universePage10": "आतिशबाज़ी",
     "cruiseToolTitle": "क्रूज़",
     "cruiseToolDescription": "समुद्री, नदी और अभियान क्रूज़ जहाज़ खोजें।",
     "navDiscover": "खोजें",

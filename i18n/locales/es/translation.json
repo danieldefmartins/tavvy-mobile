@@ -1379,6 +1379,17 @@
     "notCrew": "Aún no estás configurado como parte del equipo."
   },
   "release": {
+    "menuTextMode": "Texto",
+    "universePage1": "Parques y zonas",
+    "universePage2": "Añade el primer lugar",
+    "universePage3": "Cuenta cómo te fue",
+    "universePage4": "En cifras",
+    "universePage5": "Sugerir un cambio",
+    "universePage6": "¿Qué deberíamos cambiar?",
+    "universePage7": "Atracciones",
+    "universePage8": "Personajes",
+    "universePage9": "Espectáculos",
+    "universePage10": "Fuegos artificiales",
     "cruiseToolTitle": "Cruceros",
     "cruiseToolDescription": "Explora barcos de cruceros marítimos, fluviales y de expedición.",
     "navDiscover": "Descubrir",

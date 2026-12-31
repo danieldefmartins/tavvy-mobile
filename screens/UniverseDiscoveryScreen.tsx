@@ -39,9 +39,7 @@ const { width } = Dimensions.get('window');
 
 // Design System Colors
 const COLORS = {
-  accent: '#667EEA',
-  activityHigh: '#EF4444',
-  activityMedium: '#F59E0B',
+  accent: '#6C2496',
 };
 
 // Default placeholder image when no image is available
@@ -63,6 +61,7 @@ export default function UniverseDiscoveryScreen() {
   const { theme, isDark } = useThemeContext();
   const readableAccent = isDark ? '#BFAAFF' : '#5843A8';
   const [activeCategory, setActiveCategory] = useState('All');
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -122,6 +121,7 @@ export default function UniverseDiscoveryScreen() {
       await loadUniverses();
     } catch (error) {
       console.error('[UniverseDiscovery] Error loading universe data:', error);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -182,7 +182,9 @@ export default function UniverseDiscoveryScreen() {
       }
 
       setPopularUniverses(universesResult.data || []);
+      setFailed(!!universesResult.error);
     } catch (error) {
+      setFailed(true);
       console.error('[UniverseDiscovery] Error loading universes:', error);
     }
   };
@@ -224,13 +226,6 @@ export default function UniverseDiscoveryScreen() {
     setSearchResults([]);
   };
 
-  // Get activity level based on signals
-  const getActivityLevel = (signals: number) => {
-    if (signals > 100) return { label: 'High Activity', color: COLORS.activityHigh };
-    if (signals > 50) return { label: 'Moderate', color: COLORS.activityMedium };
-    return { label: 'Active', color: COLORS.activityHigh };
-  };
-
   // Get category type from universe
   const getCategoryType = (categoryId: string | null) => {
     if (!categoryId) return 'Universe';
@@ -259,12 +254,12 @@ export default function UniverseDiscoveryScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor }]} edges={['top']}>
-        <ToolHeader title="Universes" subtitle="Explore curated worlds." />
+        <ToolHeader title="Universes" />
         <View style={[styles.container, styles.loadingContainer]}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <ActivityIndicator size="large" color={COLORS.accent} />
         <Text style={[styles.loadingText, { color: secondaryTextColor }]}>
-          Loading universes...
+          {copy('Loading…')}
         </Text>
         </View>
       </SafeAreaView>
@@ -274,7 +269,7 @@ export default function UniverseDiscoveryScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor }]} edges={['top']}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <ToolHeader title="Universes" subtitle="Explore curated worlds." />
+      <ToolHeader title="Universes" />
       
       <ScrollView 
         showsVerticalScrollIndicator={false} 
@@ -294,7 +289,7 @@ export default function UniverseDiscoveryScreen() {
             <Ionicons name="search" size={20} color={secondaryTextColor} />
             <TextInput
               style={[styles.searchInput, { color: textColor }]}
-              placeholder="Search parks, airports, cities..."
+              placeholder={copy('Search universes')}
               placeholderTextColor={secondaryTextColor}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -318,23 +313,22 @@ export default function UniverseDiscoveryScreen() {
           /* Search Results */
           <View style={styles.searchResultsSection}>
             <Text style={[styles.sectionTitle, { color: textColor }]}>
-              {isSearching ? 'Searching...' : `Search Results (${searchResults.length})`}
+              {isSearching ? copy('Searching…') : `${copy('Search results')} (${searchResults.length})`}
             </Text>
             
             {searchResults.length === 0 && !isSearching ? (
               <View style={styles.noResultsContainer}>
                 <Ionicons name="search-outline" size={48} color={secondaryTextColor} />
                 <Text style={[styles.noResultsText, { color: secondaryTextColor }]}>
-                  No universes found for "{searchQuery}"
+                  {copy('No universes found')}
                 </Text>
                 <Text style={[styles.noResultsSubtext, { color: secondaryTextColor }]}>
-                  Try a different search term
+                  {copy('Try a different search term')}
                 </Text>
               </View>
             ) : (
               <View style={styles.gridContainer}>
                 {searchResults.map((universe) => {
-                  const activity = getActivityLevel(universe.total_signals || 0);
                   return (
                     <TouchableOpacity
                       key={universe.id}
@@ -354,7 +348,7 @@ export default function UniverseDiscoveryScreen() {
                           {universe.name}
                         </Text>
                         <Text style={[styles.gridLocation, { color: secondaryTextColor }]} numberOfLines={1}>
-                          {universe.location || getCategoryType(universe.category_id)}
+                          {universe.location || copy(getCategoryType(universe.category_id))}
                         </Text>
                       </View>
                     </TouchableOpacity>
@@ -381,7 +375,7 @@ export default function UniverseDiscoveryScreen() {
                 {/* Featured Badge at top-left */}
                 <View style={styles.featuredBadgeContainer}>
                   <View style={styles.featuredBadge}>
-                    <Text style={styles.featuredBadgeText}>FEATURED UNIVERSE</Text>
+                    <Text style={styles.featuredBadgeText}>{copy('Featured universe').toUpperCase()}</Text>
                   </View>
                 </View>
                 {/* Bottom gradient overlay with content */}
@@ -395,14 +389,14 @@ export default function UniverseDiscoveryScreen() {
                         {featuredUniverse.name}
                       </Text>
                       <Text style={styles.featuredMeta}>
-                        {getCategoryType(featuredUniverse.category_id)} • {featuredUniverse.location || 'Explore Now'}
+                        {[copy(getCategoryType(featuredUniverse.category_id)), featuredUniverse.location].filter(Boolean).join(' • ')}
                       </Text>
                     </View>
                     <TouchableOpacity 
                       style={styles.exploreButton}
                       onPress={() => navigation.navigate('UniverseLanding', { universeId: featuredUniverse.id })}
                     >
-                      <Text style={styles.exploreButtonText}>Explore Universe</Text>
+                      <Text style={styles.exploreButtonText}>{copy('Explore universe')}</Text>
                     </TouchableOpacity>
                   </View>
                 </LinearGradient>
@@ -411,7 +405,6 @@ export default function UniverseDiscoveryScreen() {
 
             {/* Filter by Category */}
             <View style={styles.filterSection}>
-              <Text style={[styles.sectionTitle, { color: textColor }]}>Filter by Category</Text>
               <ScrollView 
                 horizontal 
                 showsHorizontalScrollIndicator={false}
@@ -439,7 +432,7 @@ export default function UniverseDiscoveryScreen() {
                         styles.filterLabel,
                         { color: isActive ? readableAccent : (isDark ? '#9CA3AF' : '#6B7280') }
                       ]}>
-                        {slug === 'cruises' ? copy('Cruises') : config.label.split(' ')[0]}
+                        {copy(slug === 'national-parks' ? 'National Parks' : config.label)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -449,10 +442,13 @@ export default function UniverseDiscoveryScreen() {
 
             {/* Popular Universes Grid */}
             <View style={styles.popularSection}>
-              <Text style={[styles.sectionTitle, { color: textColor }]}>Popular Universes</Text>
+              <Text style={[styles.sectionTitle, { color: textColor, paddingHorizontal: 0 }]}>{copy('Popular universes')}</Text>
+              {failed && !popularUniverses.length && <View style={{ gap: 12 }}>
+                <Text accessibilityRole="alert" style={{ color: textColor, fontSize: 16, lineHeight: 22 }}>{copy('We could not load this. Check your internet and try again.')}</Text>
+                <TouchableOpacity accessibilityRole="button" onPress={() => void loadData()} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: readableAccent, fontSize: 17, fontWeight: '700' }}>{copy('Try again')}</Text></TouchableOpacity>
+              </View>}
               <View style={styles.gridContainer}>
                 {popularUniverses.map((universe) => {
-                  const activity = getActivityLevel(universe.total_signals || 0);
                   return (
                     <TouchableOpacity
                       key={universe.id}
@@ -471,12 +467,9 @@ export default function UniverseDiscoveryScreen() {
                         <Text style={[styles.gridName, { color: textColor }]} numberOfLines={1}>
                           {universe.name}
                         </Text>
-                        <View style={styles.activityBadge}>
-                          <Text style={styles.activityIcon}>🔥</Text>
-                          <Text style={[styles.activityText, { color: activity.color }]}>
-                            {activity.label}
-                          </Text>
-                        </View>
+                        <Text style={[styles.gridLocation, { color: secondaryTextColor }]} numberOfLines={1}>
+                          {universe.location || copy(getCategoryType(universe.category_id))}
+                        </Text>
                       </View>
                     </TouchableOpacity>
                   );
@@ -664,7 +657,7 @@ const styles = StyleSheet.create({
   filterButtonActive: {
     borderWidth: 2,
     borderColor: COLORS.accent,
-    backgroundColor: 'rgba(102, 126, 234, 0.15)',
+    backgroundColor: 'rgba(108, 36, 150, 0.15)',
   },
   filterLabel: {
     fontSize: 11,
@@ -706,17 +699,5 @@ const styles = StyleSheet.create({
   gridLocation: {
     fontSize: 13,
     marginBottom: 4,
-  },
-  activityBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  activityIcon: {
-    fontSize: 13,
-  },
-  activityText: {
-    fontSize: 13,
-    fontWeight: '500',
   },
 });

@@ -1344,6 +1344,17 @@
     "goBack": "返回"
   },
   "release": {
+    "menuTextMode": "文字",
+    "universePage1": "园区与区域",
+    "universePage2": "添加第一个地点",
+    "universePage3": "说说你的体验",
+    "universePage4": "数据一览",
+    "universePage5": "建议修改",
+    "universePage6": "我们应该修改什么？",
+    "universePage7": "景点",
+    "universePage8": "角色",
+    "universePage9": "演出",
+    "universePage10": "烟花",
     "cruiseToolTitle": "邮轮",
     "cruiseToolDescription": "探索海洋、河流和探险邮轮。",
     "navDiscover": "发现",

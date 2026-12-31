@@ -1344,6 +1344,17 @@
     "goBack": "Ga terug"
   },
   "release": {
+    "menuTextMode": "Tekst",
+    "universePage1": "Parken en gebieden",
+    "universePage2": "Voeg de eerste plek toe",
+    "universePage3": "Vertel hoe het voor jou was",
+    "universePage4": "In cijfers",
+    "universePage5": "Wijziging voorstellen",
+    "universePage6": "Wat moeten we veranderen?",
+    "universePage7": "Attracties",
+    "universePage8": "Personages",
+    "universePage9": "Voorstellingen",
+    "universePage10": "Vuurwerk",
     "cruiseToolTitle": "Cruises",
     "cruiseToolDescription": "Ontdek zee-, rivier- en expeditiecruiseschepen.",
     "navDiscover": "Ontdekken",

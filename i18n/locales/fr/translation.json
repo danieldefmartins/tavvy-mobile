@@ -1344,6 +1344,17 @@
     "goBack": "Retour"
   },
   "release": {
+    "menuTextMode": "Texte",
+    "universePage1": "Parcs et zones",
+    "universePage2": "Ajoutez le premier lieu",
+    "universePage3": "Racontez comment c'était pour vous",
+    "universePage4": "En chiffres",
+    "universePage5": "Proposer une modification",
+    "universePage6": "Que devons-nous changer ?",
+    "universePage7": "Attractions touristiques",
+    "universePage8": "Personnages",
+    "universePage9": "Spectacles",
+    "universePage10": "Feux d'artifice",
     "cruiseToolTitle": "Croisières",
     "cruiseToolDescription": "Découvrez les navires de croisière maritime, fluviale et d’expédition.",
     "navDiscover": "Découvrir",

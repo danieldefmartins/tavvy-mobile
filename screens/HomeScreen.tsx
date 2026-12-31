@@ -77,6 +77,8 @@ const DEBUG_PLACES = false;
 //
 // The topInset prop tells the bottom sheet where to STOP at the top
 // This prevents the sheet from overlapping the fixed header elements
+/** Where the map opens when we do not know where the person is. */
+const START_POINT: [number, number] = [-97.7431, 30.2672];
 const BOTTOM_SHEET_TOP_INSET = Platform.OS === 'ios' ? 220 : 180;
 
 // Map Styles Configuration
@@ -314,6 +316,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
   const [targetLocation, setTargetLocation] = useState<[number, number] | null>(null);
+  const [resultBounds, setResultBounds] = useState<[[number, number], [number, number]] | null>(null); // [north-east, south-west] of the first results
   const [searchedAddressName, setSearchedAddressName] = useState<string>('');
   const [searchedAddress, setSearchedAddress] = useState<AddressInfo | null>(null);
   
@@ -438,7 +441,9 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
         const timeoutId = setTimeout(() => {
           if (cameraRef.current) {
             try {
-              cameraRef.current.setCamera({
+              // Several results: show them together above the list. One place or an address: go close.
+              if (resultBounds) cameraRef.current.fitBounds(resultBounds[0], resultBounds[1], [190, 40, Dimensions.get('window').height * 0.5, 40], 500);
+              else cameraRef.current.setCamera({
                 centerCoordinate: targetLocation,
                 zoomLevel: 16,
                 animationDuration: 500,
@@ -452,7 +457,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
       
       return () => timeoutIds.forEach(id => clearTimeout(id));
     }
-  }, [targetLocation, viewMode]);
+  }, [targetLocation, resultBounds, viewMode]);
 
   const initializeApp = async () => {
     loadRecentSearches();
@@ -624,13 +629,15 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
   // ============================================
 
   // Nobody is asked for their location until they tap something that needs it.
-  const requestLocationPermission = async (ask = true) => {
+  const requestLocationPermission = async (ask = true, openSettings = false) => {
     if (!getCachedAppSettings().locationSharing) {
       if (ask) setSearchError('Location sharing is off in Settings. Enter a city to find places.');
       setLoading(false);
       return;
     }
     try {
+      // iOS asks only once. After a no, the tap has to lead to the Settings app or nothing would happen.
+      if (openSettings) { const before = await Location.getForegroundPermissionsAsync(); if (before.status === 'denied' && !before.canAskAgain) { await Linking.openSettings(); return; } }
       const { status } = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
       if (status === 'granted') {
         const location = await Location.getCurrentPositionAsync({});
@@ -814,12 +821,15 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
   /**
    * Handle "Search this Area" button press
    */
+  const mapAreaContext = (bounds: NonNullable<typeof currentMapBounds>): SearchContext => {
+    const coordinates = { latitude: (bounds.minLat+bounds.maxLat)/2, longitude: (bounds.minLng+bounds.maxLng)/2 };
+    const radiusKm = Math.min(20000, Math.hypot(bounds.maxLat-bounds.minLat, (bounds.maxLng-bounds.minLng)*Math.cos(coordinates.latitude*Math.PI/180))*111.32/2);
+    return { mode: 'map', coordinates, bounds, radiusKm };
+  };
   const handleSearchThisArea = () => {
     if (!currentMapBounds) return;
-    const coordinates = { latitude: (currentMapBounds.minLat+currentMapBounds.maxLat)/2, longitude: (currentMapBounds.minLng+currentMapBounds.maxLng)/2 };
-    const radiusKm = Math.min(20000, Math.hypot(currentMapBounds.maxLat-currentMapBounds.minLat, (currentMapBounds.maxLng-currentMapBounds.minLng)*Math.cos(coordinates.latitude*Math.PI/180))*111.32/2);
     setSearchLocation(''); setShowSearchThisArea(false);
-    void handleSearchSubmit(parseSearchQuery(searchQuery).placeName || '*', diningNeed, { mode: 'map', coordinates, bounds: currentMapBounds, radiusKm });
+    void handleSearchSubmit(parseSearchQuery(searchQuery).placeName || '*', diningNeed, mapAreaContext(currentMapBounds));
   };
 
   // ============================================
@@ -1004,6 +1014,8 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
       }));
       activeSearchContext.current = searchContext; setSearchDining(dining); setDiningNeed(dining ? need : ''); setSearchScopeLabel(response.intent.label);
       setFilteredPlaces(initialPlaces as unknown as Place[]); setLoading(false);
+      const first = initialPlaces.slice(0, 12), lngs = first.map(place => place.longitude!), lats = first.map(place => place.latitude!);
+      setResultBounds(first.length > 1 && ['named', 'current'].includes(response.intent.kind) ? [[Math.max(...lngs), Math.max(...lats)], [Math.min(...lngs), Math.min(...lats)]] : null);
       if (initialPlaces[0] && response.intent.kind !== 'map') setTargetLocation([initialPlaces[0].longitude!, initialPlaces[0].latitude!]);
       const evidence = await fetchDiscoveryEvidence(response.places.filter(place => !place.id.startsWith('fsq:')).map(place => ({ id: place.id, category: place.tavvy_category || place.category, subcategory: place.subcategory })));
       const ranked = response.places.filter(place => Number.isFinite(place.latitude) && Number.isFinite(place.longitude)).map(place => {
@@ -1065,6 +1077,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
       case "address":
         const result = suggestion.data as GeocodingResult;
         const coords: [number, number] = [parseFloat(result.lon), parseFloat(result.lat)];
+        setResultBounds(null);
         setTargetLocation(coords);
         setSearchedAddressName(suggestion.title);
         setSearchedAddress({
@@ -1118,9 +1131,11 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
   };
 
   const fetchCategoryPlaces = async (category: string) => {
-    setIsLoadingCategoryResults(true);
+    setIsLoadingCategoryResults(true); setSearchError('');
     try {
-      const response = await searchAcrossProviders(category, 50, { coordinates: userLocation ? { latitude: userLocation[1], longitude: userLocation[0] } : undefined, location: searchLocation || undefined });
+      // Without a location, look where the map is. Otherwise "Bars" would list bars from anywhere in the world.
+      const [lng, lat] = START_POINT, shown = viewMode === 'map' && currentMapBounds ? currentMapBounds : { minLat: lat - 0.05, maxLat: lat + 0.05, minLng: lng - 0.05, maxLng: lng + 0.05 };
+      const response = await searchAcrossProviders(category, 50, userLocation || searchLocation ? { coordinates: userLocation ? { latitude: userLocation[1], longitude: userLocation[0] } : undefined, location: searchLocation || undefined } : mapAreaContext(shown));
       setSearchScopeLabel(response.intent.label);
       setCategoryResultsPlaces(response.places.filter(p => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)).map(p => ({ ...p, address_line1: p.address || '', state_region: p.region || '', category: p.subcategory || p.category || "Place", signals: [], photos: realPlacePhotos(p) })) as unknown as Place[]);
     } catch (error) { setCategoryResultsPlaces([]); setSearchError(error instanceof Error ? error.message : 'Search is temporarily unavailable.'); }
@@ -1444,7 +1459,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
   const renderStandardMode = () => <HomePage
     query={searchQuery} onQuery={handleSearchInputChange} onSearch={() => void handleSearchSubmit()} onClear={clearSearch} onFocus={handleSearchFocus} onBlur={handleSearchBlur} searching={isSearchFocused}
     suggestions={searchSuggestions} onSuggestion={handleSuggestionSelect} controls={renderSearchControls()}
-    places={nearPlaces} loading={loading} located={!!userLocation} onLocate={() => userLocation ? void fetchPlaces(userLocation) : void requestLocationPermission()} onPlace={handlePlacePress}
+    places={nearPlaces} loading={loading} located={!!userLocation} onLocate={() => userLocation ? void fetchPlaces(userLocation) : void requestLocationPermission(true, true)} onPlace={handlePlacePress}
     onMap={openMap} onKind={kind => { void handleCategorySelect(kind); switchToMapMode(); }} onWorld={goToFeature} onTools={() => navigation.navigate('Apps')}
     onECard={() => user ? navigation.navigate('Apps', { screen: 'ECardHub' }) : navigation.navigate('Login')} onAdd={openAddPlace} onHelp={() => navigation.navigate('Apps', { screen: 'HelpSupport' })}
     stories={userLocation ? <StoriesRow title={copy('Stories near you')} currentUserId={user?.id} userLocation={userLocation} maxDistance={20} /> : null}
@@ -1472,7 +1487,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
         <MapLibreGL.Camera
           ref={cameraRef}
           defaultSettings={{
-            centerCoordinate: targetLocation || userLocation || [-97.7431, 30.2672],
+            centerCoordinate: targetLocation || userLocation || START_POINT,
             zoomLevel: targetLocation ? 16 : 14,
           }}
           animationMode="flyTo"
@@ -1842,6 +1857,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
           index={1}
           snapPoints={searchedAddress ? [40, '50%', '85%'] : (selectedPlace ? [40, '55%', '85%'] : [40, '50%', '85%'])}
           topInset={BOTTOM_SHEET_TOP_INSET}
+          accessible={false}
           backgroundStyle={[styles.bottomSheetBackground, { backgroundColor: c.bg }]}
           handleIndicatorStyle={[styles.bottomSheetHandle, { backgroundColor: isDark ? '#5b5568' : '#d9d5e0' }]}
           enablePanDownToClose={false}
@@ -1901,6 +1917,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
           index={1}
           snapPoints={['15%', '55%', '90%']}
           topInset={BOTTOM_SHEET_TOP_INSET}
+          accessible={false}
           backgroundStyle={[styles.bottomSheetBackground, { backgroundColor: c.bg }]}
           handleIndicatorStyle={[styles.bottomSheetHandle, { backgroundColor: isDark ? '#5b5568' : '#d9d5e0' }]}
           enablePanDownToClose={false}
@@ -1936,8 +1953,9 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
               {categoryResultsPlaces.length === 0 ? (
                 <View style={styles.noResultsContainer}>
                   <Ionicons name="search-outline" size={48} color={c.muted} />
-                  <Text style={[styles.noResultsText, { color: c.muted }]}>{copy('No places here yet')}</Text>
-                  <Text style={[styles.noResultsSubtext, { color: c.muted }]}>{copy('Zoom out, move the map or search for a name.')}</Text>
+                  <Text style={[styles.noResultsText, { color: c.muted }]}>{searchError ? copy('We could not load this. Check your internet and try again.') : copy('No places here yet')}</Text>
+                  {searchError ? <TouchableOpacity accessibilityRole="button" onPress={() => void fetchCategoryPlaces(selectedCategory)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, fontSize: 17, fontWeight: '700' }}>{copy('Try again')}</Text></TouchableOpacity>
+                    : <Text style={[styles.noResultsSubtext, { color: c.muted }]}>{copy('Zoom out, move the map or search for a name.')}</Text>}
                 </View>
               ) : (
                 categoryResultsPlaces.map(place => <React.Fragment key={place.id}>{renderPlaceCard({ item: place })}</React.Fragment>)

@@ -1344,6 +1344,17 @@
     "goBack": "戻る"
   },
   "release": {
+    "menuTextMode": "文字",
+    "universePage1": "パークとエリア",
+    "universePage2": "最初の場所を追加",
+    "universePage3": "どうだったか教えてください",
+    "universePage4": "数字で見る",
+    "universePage5": "変更を提案",
+    "universePage6": "何を変更すればよいですか？",
+    "universePage7": "アトラクション",
+    "universePage8": "キャラクター",
+    "universePage9": "ショー",
+    "universePage10": "花火",
     "cruiseToolTitle": "クルーズ",
     "cruiseToolDescription": "海洋・河川・探検クルーズの船を探しましょう。",
     "navDiscover": "発見",

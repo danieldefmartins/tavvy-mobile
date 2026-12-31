@@ -48,11 +48,16 @@ export default function ProsPaywallScreen() {
     const { purchaseIapSubscription, isUserCancelled } = await import('../lib/iap');
     try { await purchaseIapSubscription(PROS_FOUNDING_ANNUAL, user.id); } catch (error) { setLoading(false); if (!isUserCancelled(error)) { console.warn('[Tavvy Pros]', error); setNote('Checkout could not open. Nothing was charged. Please try again.'); } }
   };
+  const restore = async () => {
+    if (loading) return; if (!user) { navigation.navigate('Login', { returnTo: 'ProsPaywall' }); return; } setNote(''); setLoading(true);
+    try { const { restorePurchases } = await import('../lib/iap'), { restored, failed, messages } = await restorePurchases(); setNote(failed > 0 ? messages[0] || 'Could not restore purchases. Please try again.' : restored > 0 ? 'Your purchases have been restored.' : 'No previous purchases were found for this Apple ID.'); }
+    catch (error) { console.warn('[Tavvy Pros restore]', error); setNote('Could not restore purchases. Please try again.'); } finally { setLoading(false); }
+  };
   const page = (label: string, url: string) => <TouchableOpacity accessibilityRole="link" onPress={() => void Linking.openURL(url).catch(() => setNote('That link did not open. Please try again.'))} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, fontSize: 15, fontWeight: '600' }}>{copy(label)}</Text></TouchableOpacity>;
   return <StepScreen step={0} of={0} onClose={() => navigation.goBack()}><Title>{copy('Your business on Tavvy')}</Title>
     {GETS.map(item => <View key={item} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}><Ionicons name="checkmark" size={21} color={c.link} /><Text style={{ flex: 1, color: c.text, fontSize: 17, lineHeight: 23 }}>{copy(item)}</Text></View>)}
     {!!note && <Note>{copy(note)}</Note>}
-    {ios && IAP_ENABLED ? <><Main text={applePrice ? copy(loading ? 'Opening secure checkout…' : '{{price}} a year').replace('{{price}}', applePrice) : copy('Loading…')} disabled={loading || !applePrice} onPress={() => void pay()} /><Quiet text={copy('Not now')} onPress={later} />
+    {ios && IAP_ENABLED ? <><Main text={applePrice ? copy(loading ? 'Opening secure checkout…' : '{{price}} a year').replace('{{price}}', applePrice) : copy('Loading…')} disabled={loading || !applePrice} onPress={() => void pay()} /><Quiet text={copy('Not now')} onPress={later} /><Quiet text={copy('Restore Purchases')} onPress={() => void restore()} />
       {/* Apple Guideline 3.1.2: renewal terms and links to the terms and privacy pages */}
       <Text style={{ color: c.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' }}>{copy('Payment is charged to your Apple ID account at confirmation. The subscription renews automatically at the same price unless it is cancelled at least 24 hours before the end of the current period. Manage or cancel it in your App Store account settings.')}</Text>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 6 }}>{page('Terms of Use', 'https://tavvy.com/terms')}{page('Privacy Policy', 'https://tavvy.com/privacy')}</View></>

@@ -13,6 +13,7 @@
 import CruiseUniverse from '../components/cruises/CruiseUniverse';
 import ContentSafetyActions,{CONTENT_SAFETY_CHANGED} from '../components/ContentSafetyActions';
 import {DeviceEventEmitter} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -22,7 +23,6 @@ import {
   Image,
   TouchableOpacity,
   Dimensions,
-  SafeAreaView,
   StatusBar,
   Platform,
   ActivityIndicator,
@@ -38,6 +38,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../lib/supabaseClient';
 import { type AtlasUniverse } from '../lib/atlas';
 import { useTranslation } from 'react-i18next';
+import { ecardColors } from '../components/ecard/shared-theme';
+import { useThemeContext } from '../contexts/ThemeContext';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 import { StoriesRow } from '../components/StoriesRow';
 
 const { width } = Dimensions.get('window');
@@ -103,7 +106,8 @@ interface MenuItem {
 }
 
 export default function UniverseLandingScreen() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(), copy = useReleaseCopy();
+  const { isDark } = useThemeContext(), c = ecardColors(isDark), styles = isDark ? darkStyles : lightStyles;
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const universeId = route.params?.universeId;
@@ -207,7 +211,7 @@ export default function UniverseLandingScreen() {
 
     } catch (error) {
       setUniverse(null);
-      setLoadError('Unable to load this universe. Please try again.');
+      setLoadError('We could not load this. Check your internet and try again.');
       console.error('Error loading universe data:', error);
     } finally {
       setLoading(false);
@@ -334,7 +338,7 @@ export default function UniverseLandingScreen() {
   // Handle submit suggestion
   const handleSubmitSuggestion = async () => {
     if (!suggestionText.trim()) {
-      Alert.alert('Error', 'Please enter your suggestion');
+      Alert.alert(copy('What should we change?'));
       return;
     }
 
@@ -355,12 +359,12 @@ export default function UniverseLandingScreen() {
 
       if (error) throw error;
 
-      Alert.alert('Thank you!', 'Your suggestion has been submitted for review.');
+      Alert.alert(copy('Thank you!'));
       setSuggestionText('');
       setShowSuggestModal(false);
     } catch (error) {
       console.error('Error submitting suggestion:', error);
-      Alert.alert('Error', 'Failed to submit suggestion. Please try again.');
+      Alert.alert(copy('Something went wrong'));
     }
   };
 
@@ -383,8 +387,8 @@ export default function UniverseLandingScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.loadingContainer]}>
-        <ActivityIndicator size="large" color="#06B6D4" />
-        <Text style={styles.loadingText}>Loading universe...</Text>
+        <ActivityIndicator size="large" color={c.link} />
+        <Text style={styles.loadingText}>{copy('Loading…')}</Text>
       </View>
     );
   }
@@ -393,9 +397,12 @@ export default function UniverseLandingScreen() {
     return (
       <View style={[styles.container, styles.loadingContainer]}>
         <Ionicons name="planet-outline" size={48} color="#9CA3AF" />
-        <Text style={styles.loadingText}>{loadError || 'Universe not found'}</Text>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButtonStyle}>
-          <Text style={styles.backButtonText}>Go Back</Text>
+        <Text style={[styles.loadingText, { textAlign: 'center', paddingHorizontal: 24 }]}>{copy(loadError || 'Not found')}</Text>
+        {!!loadError && <TouchableOpacity accessibilityRole="button" onPress={() => void loadUniverseData()} style={styles.backButtonStyle}>
+          <Text style={styles.backButtonText}>{copy('Try again')}</Text>
+        </TouchableOpacity>}
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.backButtonStyle}>
+          <Text style={styles.backButtonText}>{copy('Go Back')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -428,7 +435,7 @@ export default function UniverseLandingScreen() {
           <Ionicons name="search" size={16} color="#9CA3AF" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search places..."
+            placeholder={copy('Search places...')}
             placeholderTextColor="#9CA3AF"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -448,7 +455,7 @@ export default function UniverseLandingScreen() {
                 style={[styles.zoneChip, activeZone === zone.id && styles.zoneChipActive]}
                 onPress={() => setActiveZone(zone.id)}
               >
-                <Text style={[styles.zoneText, activeZone === zone.id && styles.zoneTextActive]}>{zone.name}</Text>
+                <Text style={[styles.zoneText, activeZone === zone.id && styles.zoneTextActive]}>{zone.id === 'All Zones' ? copy('All') : zone.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -458,7 +465,7 @@ export default function UniverseLandingScreen() {
       {/* Sub-Universes (Planets) Section */}
       {subUniverses.length > 0 && (
         <View style={styles.subUniversesSection}>
-          <Text style={styles.sectionTitle}>Parks & Areas</Text>
+          <Text style={styles.sectionTitle}>{copy('Parks & Areas')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subUniversesContainer}>
             {subUniverses.map((subUniverse) => (
               <TouchableOpacity 
@@ -495,7 +502,7 @@ export default function UniverseLandingScreen() {
           { icon: 'flash-outline' as const, label: 'Fireworks', filter: 'fireworks', color: '#00C2CB' },
           { icon: 'calendar-outline' as const, label: 'Events', filter: 'special_events', color: '#06B6D4' },
           { icon: 'exit-outline' as const, label: 'Entrances', filter: 'entrance', color: '#6366F1' },
-          { icon: 'restaurant-outline' as const, label: 'Dining', filter: 'dining', color: '#00C2CB' },
+          { icon: 'restaurant-outline' as const, label: 'Restaurants', filter: 'dining', color: '#00C2CB' },
           { icon: 'water-outline' as const, label: 'Restrooms', filter: 'restroom', color: '#8A05BE' },
           { icon: 'car-outline' as const, label: 'Parking', filter: 'parking', color: '#6B7280' },
         ].map((item, i) => {
@@ -513,9 +520,9 @@ export default function UniverseLandingScreen() {
               style={[
                 styles.filterButton,
                 {
-                  backgroundColor: isActive ? item.color : '#fff',
+                  backgroundColor: isActive ? item.color : c.panel,
                   borderWidth: isActive ? 0 : 1,
-                  borderColor: '#E5E7EB',
+                  borderColor: isDark ? '#3a3440' : '#E5E7EB',
                   shadowOpacity: isActive ? 0.15 : 0.05,
                 }
               ]}
@@ -527,9 +534,9 @@ export default function UniverseLandingScreen() {
               />
               <Text style={[
                 styles.filterLabel,
-                { color: isActive ? '#FFFFFF' : '#6B7280' }
+                { color: isActive ? '#FFFFFF' : c.muted }
               ]}>
-                {item.label}
+                {copy(item.label)}
               </Text>
             </TouchableOpacity>
           );
@@ -539,7 +546,7 @@ export default function UniverseLandingScreen() {
       {/* Places List */}
       <View style={styles.placesSection}>
         <View style={styles.placesHeader}>
-          <Text style={styles.placesTitle}>Places in this Universe</Text>
+          <Text style={styles.placesTitle}>{copy('Places in this Universe')}</Text>
           <Text style={styles.placesCount}>{filteredPlaces.length} places</Text>
         </View>
 
@@ -572,13 +579,13 @@ export default function UniverseLandingScreen() {
         ) : (
           <View style={styles.emptyState}>
             <Ionicons name="location-outline" size={48} color="#9CA3AF" />
-            <Text style={styles.emptyStateText}>No places found</Text>
+            <Text style={styles.emptyStateText}>{copy('No places found')}</Text>
             {canContribute && (
               <TouchableOpacity 
                 style={styles.addFirstPlaceButton}
                 onPress={() => setShowAddPlaceModal(true)}
               >
-                <Text style={styles.addFirstPlaceText}>Add the first place</Text>
+                <Text style={styles.addFirstPlaceText}>{copy('Add the first place')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -591,18 +598,17 @@ export default function UniverseLandingScreen() {
   const renderMapTab = () => {
     const markers = filteredPlaces.filter(hasUniverseCoordinates);
     const points = markers.length ? markers : hasUniverseCoordinates(universe) ? [universe!] : [];
-    if (!points.length) return <View style={styles.emptyState}><Text>No location data is available for these places.</Text></View>;
+    if (!points.length) return <View style={styles.emptyState}><Text style={{ color: c.text }}>{copy('No places found')}</Text></View>;
     const latitudes = points.map(p => p.latitude!);
     const longitudes = points.map(p => p.longitude!);
     return <View style={styles.mapTabContainer}>
-      <Text style={{ padding: 16 }}>{markers.length} of {filteredPlaces.length} matching places have map locations. Filters from Places apply here.</Text>
       <MapLibreGL.MapView style={styles.fullMap} mapStyle={{ version: 8, sources: {}, layers: [] }} attributionEnabled>
         <MapLibreGL.RasterSource id="universe-tiles" tileUrlTemplates={['https://tile.openstreetmap.org/{z}/{x}/{y}.png']} tileSize={256} attribution="© OpenStreetMap contributors">
           <MapLibreGL.RasterLayer id="universe-layer" sourceID="universe-tiles" />
         </MapLibreGL.RasterSource>
         <MapLibreGL.Camera maxZoomLevel={18} defaultSettings={points.length === 1 ? { centerCoordinate: [longitudes[0], latitudes[0]], zoomLevel: 15 } : { bounds: { ne: [Math.max(...longitudes), Math.max(...latitudes)], sw: [Math.min(...longitudes), Math.min(...latitudes)], paddingTop: 40, paddingBottom: 40, paddingLeft: 40, paddingRight: 40 } }} />
         {points.map(point => <MapLibreGL.PointAnnotation key={point.id} id={point.id} coordinate={[point.longitude!, point.latitude!]} onSelected={() => { if (point.id !== universe!.id) handlePlacePress(point as Place); }}>
-          <View style={{ backgroundColor: '#06B6D4', borderRadius: 14, borderWidth: 2, borderColor: '#fff', padding: 6 }}><Ionicons name="location" color="#fff" size={18} /></View>
+          <View style={{ backgroundColor: c.accent, borderRadius: 14, borderWidth: 2, borderColor: '#fff', padding: 6 }}><Ionicons name="location" color="#fff" size={18} /></View>
           <MapLibreGL.Callout title={point.name} />
         </MapLibreGL.PointAnnotation>)}
       </MapLibreGL.MapView>
@@ -615,7 +621,7 @@ export default function UniverseLandingScreen() {
       {!!reviewsError && <Text accessibilityRole="alert">{reviewsError}</Text>}
       {/* Community Signals Card */}
       <View style={styles.signalsCard}>
-        <Text style={styles.signalsTitle}>Community Reviews</Text>
+        <Text style={styles.signalsTitle}>{copy('Community Reviews')}</Text>
         
         {/* The Good - Blue */}
         <TouchableOpacity 
@@ -627,7 +633,7 @@ export default function UniverseLandingScreen() {
           <Text style={styles.signalBarText}>
             {goodReviews.length > 0 
               ? `The Good · ${goodReviews.length} reviews` 
-              : 'The Good · Be the first to tap!'}
+              : `${copy('The Good')} · ${copy('Be the first to tap!')}`}
           </Text>
         </TouchableOpacity>
         
@@ -641,7 +647,7 @@ export default function UniverseLandingScreen() {
           <Text style={styles.signalBarText}>
             {vibeReviews.length > 0 
               ? `The Vibe · ${vibeReviews.length} reviews` 
-              : 'The Vibe · Be the first to tap!'}
+              : `${copy('The Vibe')} · ${copy('Be the first to tap!')}`}
           </Text>
         </TouchableOpacity>
         
@@ -655,7 +661,7 @@ export default function UniverseLandingScreen() {
           <Text style={styles.signalBarText}>
             {headsUpReviews.length > 0 
               ? `Heads Up · ${headsUpReviews.length} reviews` 
-              : 'Heads Up · Be the first to tap!'}
+              : `${copy('Heads Up')} · ${copy('Be the first to tap!')}`}
           </Text>
         </TouchableOpacity>
       </View>
@@ -663,7 +669,7 @@ export default function UniverseLandingScreen() {
       {/* Recent Reviews */}
       {reviews.length > 0 && (
         <View style={styles.recentReviewsSection}>
-          <Text style={styles.sectionTitle}>Recent Reviews</Text>
+          <Text style={styles.sectionTitle}>{copy('Recent Reviews')}</Text>
           {reviews.slice(0, 5).map((review) => (
             <View key={review.id} style={styles.reviewCard}>
               <View style={[
@@ -690,14 +696,14 @@ export default function UniverseLandingScreen() {
 
       {/* Been Here Section */}
       <View style={styles.beenHereCard}>
-        <Text style={styles.beenHereTitle}>Been here?</Text>
-        <Text style={styles.beenHereSubtext}>Share your experience with the community</Text>
+        <Text style={styles.beenHereTitle}>{copy('Been here?')}</Text>
+        <Text style={styles.beenHereSubtext}>{copy('Tell people how it was for you')}</Text>
         <TouchableOpacity 
           style={styles.writeReviewButton}
           onPress={() => { setReviewSubmitError(''); setReviewType('good'); }}
         >
           <Ionicons name="create-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.writeReviewButtonText}>Write a Review</Text>
+          <Text style={styles.writeReviewButtonText}>{copy('Write a Review')}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -716,14 +722,14 @@ export default function UniverseLandingScreen() {
 
       {/* Location Info */}
       <View style={styles.infoCard}>
-        <Text style={styles.infoCardTitle}>Location</Text>
+        <Text style={styles.infoCardTitle}>{copy('Location')}</Text>
         <View style={styles.infoRow}>
-          <Ionicons name="location" size={20} color="#06B6D4" />
+          <Ionicons name="location" size={20} color={c.link} />
           <Text style={styles.infoRowText}>{universe?.location || 'Location not specified'}</Text>
         </View>
         {universe?.latitude && universe?.longitude && (
           <View style={styles.infoRow}>
-            <Ionicons name="navigate" size={20} color="#06B6D4" />
+            <Ionicons name="navigate" size={20} color={c.link} />
             <Text style={styles.infoRowText}>
               {universe.latitude.toFixed(4)}, {universe.longitude.toFixed(4)}
             </Text>
@@ -733,23 +739,23 @@ export default function UniverseLandingScreen() {
 
       {/* Stats */}
       <View style={styles.infoCard}>
-        <Text style={styles.infoCardTitle}>Statistics</Text>
+        <Text style={styles.infoCardTitle}>{copy('In numbers')}</Text>
         <View style={styles.statsGrid}>
           <View style={styles.statBox}>
             <Text style={styles.statBoxValue}>{universe?.place_count || places.length}</Text>
-            <Text style={styles.statBoxLabel}>Places</Text>
+            <Text style={styles.statBoxLabel}>{copy('Places')}</Text>
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statBoxValue}>{subUniverses.length}</Text>
-            <Text style={styles.statBoxLabel}>Parks/Areas</Text>
+            <Text style={styles.statBoxLabel}>{copy('Parks & Areas')}</Text>
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statBoxValue}>{reviews.length}</Text>
-            <Text style={styles.statBoxLabel}>Reviews</Text>
+            <Text style={styles.statBoxLabel}>{copy('Reviews')}</Text>
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statBoxValue}>{places.length}</Text>
-            <Text style={styles.statBoxLabel}>Places</Text>
+            <Text style={styles.statBoxLabel}>{copy('Places')}</Text>
           </View>
         </View>
       </View>
@@ -759,8 +765,8 @@ export default function UniverseLandingScreen() {
         style={styles.suggestButton}
         onPress={() => setShowSuggestModal(true)}
       >
-        <Ionicons name="create-outline" size={20} color="#06B6D4" />
-        <Text style={styles.suggestButtonText}>Suggest a Change</Text>
+        <Ionicons name="create-outline" size={20} color={c.link} />
+        <Text style={styles.suggestButtonText}>{copy('Suggest a change')}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -782,12 +788,12 @@ export default function UniverseLandingScreen() {
           />
           
           {/* Hero Nav */}
-          <SafeAreaView style={styles.heroNav}>
-            <TouchableOpacity style={styles.navButton} onPress={() => navigation.goBack()}>
+          <SafeAreaView edges={['top']} style={styles.heroNav}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Back')} style={styles.navButton} onPress={() => navigation.goBack()}>
               <Ionicons name="arrow-back" size={24} color="#1F2937" />
             </TouchableOpacity>
             <View style={styles.navActions}>
-              <TouchableOpacity accessibilityLabel="Share universe" style={styles.navButton} onPress={() => Share.share({ message: `${universe.name} https://tavvy.com/app/universe/${universe.slug || universe.id}` }).catch(() => Alert.alert('Unable to share', 'Please try again.'))}>
+              <TouchableOpacity accessibilityLabel={copy('Share')} style={styles.navButton} onPress={() => Share.share({ message: `${universe.name} https://tavvy.com/app/universe/${universe.slug || universe.id}` }).catch(() => Alert.alert('Unable to share', 'Please try again.'))}>
                 <Ionicons name="share-outline" size={24} color="#1F2937" />
               </TouchableOpacity>
             </View>
@@ -797,7 +803,7 @@ export default function UniverseLandingScreen() {
           <View style={styles.heroContent}>
             <View style={styles.universeBadge}>
               <Text style={styles.universeBadgeIcon}>🌌</Text>
-              <Text style={styles.universeBadgeText}>UNIVERSE</Text>
+              <Text style={styles.universeBadgeText}>{copy('UNIVERSE')}</Text>
             </View>
             <Text style={styles.heroTitle}>{universe.name}</Text>
             <View style={styles.heroMeta}>
@@ -815,9 +821,9 @@ export default function UniverseLandingScreen() {
               style={styles.statItem}
               onPress={() => handleStatPress(stat.label)}
             >
-              <Ionicons name={stat.icon as any} size={20} color={activeTab === stat.label ? '#06B6D4' : '#9CA3AF'} />
+              <Ionicons name={stat.icon as any} size={20} color={activeTab === stat.label ? c.link : c.muted} />
               <Text style={[styles.statValue, activeTab === stat.label && styles.statValueActive]}>{stat.val}</Text>
-              <Text style={[styles.statLabel, activeTab === stat.label && styles.statLabelActive]}>{stat.label}</Text>
+              <Text style={[styles.statLabel, activeTab === stat.label && styles.statLabelActive]}>{copy(stat.label)}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -836,7 +842,7 @@ export default function UniverseLandingScreen() {
               style={[styles.tabItem, activeTab === tab && styles.tabItemActive]}
               onPress={() => setActiveTab(tab)}
             >
-              <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab}</Text>
+              <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{copy(tab)}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -860,14 +866,14 @@ export default function UniverseLandingScreen() {
       {/* Add Place Modal */}
       <Modal visible={!!reviewType} transparent animationType="slide" onRequestClose={() => { if (!reviewSaving) setReviewType(null); }}>
         <View style={styles.modalOverlay}><View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>Write a review</Text>
-          {!user ? <Text>Sign in to post a review.</Text> : <>
-            <View style={{ flexDirection: 'row', gap: 12, marginVertical: 16 }}>{(['good', 'vibe', 'heads_up'] as const).map(type => <TouchableOpacity key={type} onPress={() => setReviewType(type)}><Text style={{ color: reviewType === type ? '#0891B2' : '#374151' }}>{type === 'good' ? 'The Good' : type === 'vibe' ? 'The Vibe' : 'Heads Up'}</Text></TouchableOpacity>)}</View>
+          <Text style={styles.modalTitle}>{copy('Write a review')}</Text>
+          {!user ? <Text style={{ color: c.text }}>{copy('Sign in to share your experience.')}</Text> : <>
+            <View style={{ flexDirection: 'row', gap: 12, marginVertical: 16 }}>{(['good', 'vibe', 'heads_up'] as const).map(type => <TouchableOpacity key={type} onPress={() => setReviewType(type)}><Text style={{ color: reviewType === type ? c.link : c.text }}>{type === 'good' ? 'The Good' : type === 'vibe' ? 'The Vibe' : 'Heads Up'}</Text></TouchableOpacity>)}</View>
             <TextInput accessibilityLabel="Your review" value={reviewText} onChangeText={setReviewText} multiline maxLength={4000} style={styles.suggestionInput} />
             <TouchableOpacity disabled={reviewSaving || !reviewText.trim()} onPress={submitReview} style={styles.submitButton}><Text style={styles.submitButtonText}>{reviewSaving ? 'Posting…' : 'Post review'}</Text></TouchableOpacity>
           </>}
           {!!reviewSubmitError && <Text accessibilityRole="alert">{reviewSubmitError}</Text>}
-          <TouchableOpacity disabled={reviewSaving} onPress={() => setReviewType(null)} style={{ padding: 16 }}><Text>Close</Text></TouchableOpacity>
+          <TouchableOpacity disabled={reviewSaving} onPress={() => setReviewType(null)} style={{ padding: 16 }}><Text style={{ color: c.text }}>{copy('Close')}</Text></TouchableOpacity>
         </View></View>
       </Modal>
       <Modal
@@ -879,23 +885,23 @@ export default function UniverseLandingScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add a Place</Text>
+              <Text style={styles.modalTitle}>{copy('Add a place')}</Text>
               <TouchableOpacity onPress={() => setShowAddPlaceModal(false)}>
-                <Ionicons name="close" size={24} color="#1F2937" />
+                <Ionicons name="close" size={24} color={c.text} />
               </TouchableOpacity>
             </View>
             
-            <Text style={styles.modalSubtitle}>What type of place would you like to add?</Text>
+            <Text style={styles.modalSubtitle}>{copy('What are you adding?')}</Text>
             
             <View style={styles.placeTypeGrid}>
               {[
-                { icon: 'rocket-outline', label: 'Ride', type: 'ride' },
-                { icon: 'restaurant-outline', label: 'Dining', type: 'dining' },
-                { icon: 'water-outline', label: 'Restroom', type: 'restroom' },
-                { icon: 'storefront-outline', label: 'Shop', type: 'shop' },
-                { icon: 'ticket-outline', label: 'Attraction', type: 'attraction' },
+                { icon: 'rocket-outline', label: 'Rides', type: 'ride' },
+                { icon: 'restaurant-outline', label: 'Restaurants', type: 'dining' },
+                { icon: 'water-outline', label: 'Restrooms', type: 'restroom' },
+                { icon: 'storefront-outline', label: 'Shops', type: 'shop' },
+                { icon: 'ticket-outline', label: 'Attractions', type: 'attraction' },
                 { icon: 'car-outline', label: 'Parking', type: 'parking' },
-                { icon: 'exit-outline', label: 'Entrance', type: 'entrance' },
+                { icon: 'exit-outline', label: 'Entrances', type: 'entrance' },
                 { icon: 'ellipsis-horizontal', label: 'Other', type: 'other' },
               ].map((item) => (
                 <TouchableOpacity 
@@ -903,8 +909,8 @@ export default function UniverseLandingScreen() {
                   style={styles.placeTypeButton}
                   onPress={() => handleAddPlace(item.type)}
                 >
-                  <Ionicons name={item.icon as any} size={32} color="#06B6D4" />
-                  <Text style={styles.placeTypeLabel}>{item.label}</Text>
+                  <Ionicons name={item.icon as any} size={32} color={c.link} />
+                  <Text style={styles.placeTypeLabel}>{copy(item.label)}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -922,9 +928,9 @@ export default function UniverseLandingScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Suggest a Change</Text>
+              <Text style={styles.modalTitle}>{copy('Suggest a change')}</Text>
               <TouchableOpacity onPress={() => setShowSuggestModal(false)}>
-                <Ionicons name="close" size={24} color="#1F2937" />
+                <Ionicons name="close" size={24} color={c.text} />
               </TouchableOpacity>
             </View>
             
@@ -934,7 +940,7 @@ export default function UniverseLandingScreen() {
             
             <TextInput
               style={styles.suggestionInput}
-              placeholder="Describe your suggestion..."
+              placeholder={copy('What should we change?')}
               placeholderTextColor="#9CA3AF"
               multiline
               numberOfLines={5}
@@ -947,7 +953,7 @@ export default function UniverseLandingScreen() {
               style={styles.submitButton}
               onPress={handleSubmitSuggestion}
             >
-              <Text style={styles.submitButtonText}>Submit Suggestion</Text>
+              <Text style={styles.submitButtonText}>{copy('Send')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -965,7 +971,7 @@ export default function UniverseLandingScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>🍽️ What do you want to eat?</Text>
               <TouchableOpacity onPress={() => { setShowFoodSearchModal(false); setFoodSearchQuery(''); setFoodSearchResults([]); }}>
-                <Ionicons name="close" size={24} color="#1F2937" />
+                <Ionicons name="close" size={24} color={c.text} />
               </TouchableOpacity>
             </View>
             
@@ -1084,7 +1090,7 @@ export default function UniverseLandingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = {
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
@@ -1905,4 +1911,20 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingHorizontal: 20,
   },
-});
+} as const;
+
+// Same layout in light and dark; only the colors change, taken from the shared app colors.
+const SURFACES = ['#fff', '#FFFFFF'], SOFT = ['#F3F4F6', '#F9FAFB', '#E5E7EB', '#E0F2FE', '#ECFEFF'], ACCENT = ['#06B6D4', 'rgba(6, 182, 212, 0.9)'];
+const themedStyles = (isDark: boolean) => {
+  const c = ecardColors(isDark);
+  const paint = (key: string, value: unknown) => {
+    if (typeof value !== 'string' || !/color$/i.test(key) || key === 'shadowColor' || key === 'textShadowColor') return value;
+    if (ACCENT.includes(value) || value === '#0891B2' || value === '#0284C7') return key === 'color' ? c.link : c.accent;
+    if (!isDark) return value;
+    if (key === 'backgroundColor') return SURFACES.includes(value) ? c.panel : SOFT.includes(value) ? c.bg : value;
+    if (key === 'color') return SURFACES.includes(value) ? value : ['#1F2937', '#374151', '#4B5563'].includes(value) ? c.text : value === '#059669' ? value : c.muted;
+    return SOFT.includes(value) || value === '#CFFAFE' ? '#3a3440' : value;
+  };
+  return StyleSheet.create(Object.fromEntries(Object.entries(baseStyles).map(([name, style]) => [name, Object.fromEntries(Object.entries(style).map(([key, value]) => [key, paint(key, value)]))])) as unknown as Record<keyof typeof baseStyles, any>);
+};
+const lightStyles = themedStyles(false), darkStyles = themedStyles(true);

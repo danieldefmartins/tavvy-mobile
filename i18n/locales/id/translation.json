@@ -1344,6 +1344,17 @@
     "goBack": "Kembali"
   },
   "release": {
+    "menuTextMode": "Teks",
+    "universePage1": "Taman dan area",
+    "universePage2": "Tambahkan tempat pertama",
+    "universePage3": "Ceritakan pengalamanmu",
+    "universePage4": "Dalam angka",
+    "universePage5": "Sarankan perubahan",
+    "universePage6": "Apa yang perlu kami ubah?",
+    "universePage7": "Atraksi",
+    "universePage8": "Karakter",
+    "universePage9": "Pertunjukan",
+    "universePage10": "Kembang api",
     "cruiseToolTitle": "Kapal Pesiar",
     "cruiseToolDescription": "Jelajahi kapal pesiar laut, sungai, dan ekspedisi.",
     "navDiscover": "Temukan",
