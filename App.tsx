@@ -36,6 +36,7 @@ import { preloadSignalCache } from './lib/reviews';
 import { loadAppSettings } from './lib/settingsPreferences';
 import { IAP_ENABLED } from './lib/iapConfig';
 import { navigationRef, useDevQaDeepLinks } from './lib/devQaNavigation';
+import { usePlaceLinks } from './lib/placeLinks';
 import { startAgeSignal } from './lib/agePhone';
 import { tabBarStyle } from './lib/tabBarStyle';
 
@@ -192,6 +193,7 @@ function HomeStack() {
       <HomeStackNav.Screen name="MenuGallery" component={MenuGalleryScreen} />
       <HomeStackNav.Screen name="Order" component={OrderScreen} />
       <HomeStackNav.Screen name="OrderDashboard" component={OrderDashboardScreen} />
+      <HomeStackNav.Screen name="UniverseDetail" component={UniverseDetailScreen} />
       <HomeStackNav.Screen name="AddReview" component={AddReviewScreen} />
       <HomeStackNav.Screen name="AddPhoto" component={AddPhotoScreen as any} />
       <HomeStackNav.Screen name="PlacePhotos" component={PlacePhotosScreen as any} />
@@ -285,6 +287,14 @@ function AppsStack({ route }: any) {
       <MenuStackNav.Screen name="RideDetails" component={RideDetailsScreen} />
       <MenuStackNav.Screen name="CityDetails" component={CityDetailsScreen} />
       <MenuStackNav.Screen name="AddReview" component={AddReviewScreen} />
+      <MenuStackNav.Screen name="AddPhoto" component={AddPhotoScreen as any} />
+      <MenuStackNav.Screen name="PlacePhotos" component={PlacePhotosScreen as any} />
+      <MenuStackNav.Screen name="UniverseDetail" component={UniverseDetailScreen} />
+      <MenuStackNav.Screen name="ProsRegistration" component={ProsRegistrationScreen} />
+      <MenuStackNav.Screen name="ProsBrowse" component={ProsBrowseScreen} />
+      <MenuStackNav.Screen name="ProsProfile" component={ProsProfileScreen} />
+      <MenuStackNav.Screen name="ProsRequest" component={ProsRequestScreen} />
+      <MenuStackNav.Screen name="ProsProjectStatus" component={ProsProjectStatusScreen} />
       <MenuStackNav.Screen name="ClaimBusiness" component={ClaimBusinessScreen} />
       <MenuStackNav.Screen name="RestaurantWorkspace" component={RestaurantWorkspaceScreen} />
       
@@ -391,7 +401,16 @@ function UniverseStack() {
       <UniverseStackNav.Screen name="PlaceDetails" component={PlaceDetailsScreen} />
       <UniverseStackNav.Screen name="MenuGallery" component={MenuGalleryScreen} />
       <UniverseStackNav.Screen name="StoryUpload" component={StoryUploadScreen} options={{ presentation: 'modal' }} />
+      <UniverseStackNav.Screen name="UniverseDetail" component={UniverseDetailScreen} />
+      <UniverseStackNav.Screen name="AddReview" component={AddReviewScreen} />
+      <UniverseStackNav.Screen name="AddPhoto" component={AddPhotoScreen as any} />
+      <UniverseStackNav.Screen name="PlacePhotos" component={PlacePhotosScreen as any} />
+      <UniverseStackNav.Screen name="AddPlace" component={UniversalAddScreenV3} />
+      <UniverseStackNav.Screen name="ClaimBusiness" component={ClaimBusinessScreen} />
+      <UniverseStackNav.Screen name="RestaurantWorkspace" component={RestaurantWorkspaceScreen} />
       <UniverseStackNav.Screen name="Login" component={LoginScreen} />
+      <UniverseStackNav.Screen name="SignUp" component={SignUpScreen} />
+      <UniverseStackNav.Screen name="WelcomeOnboarding" component={WelcomeOnboardingScreen} />
     </UniverseStackNav.Navigator>
   );
 }
@@ -621,6 +640,7 @@ const TavvyLightTheme = {
 function AppContent() {
   const { isDark } = useThemeContext();
   useDevQaDeepLinks();
+  const openWaitingLink = usePlaceLinks(navigationRef);
 
   useEffect(() => {
     if (!IAP_ENABLED) return;
@@ -665,7 +685,7 @@ function AppContent() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {/* Pages that set their own clock colour hand it back to this one; Expo's bar is not in that list on Android. */}
       <BaseStatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
-      <NavigationContainer ref={navigationRef} onReady={() => startAgeSignal(() => navigationRef.getCurrentRoute()?.name === 'HomeMain')} theme={isDark ? TavvyDarkTheme : TavvyLightTheme}>
+      <NavigationContainer ref={navigationRef} onReady={() => { openWaitingLink(); startAgeSignal(() => navigationRef.getCurrentRoute()?.name === 'HomeMain'); }} theme={isDark ? TavvyDarkTheme : TavvyLightTheme}>
         <TabNavigator />
       </NavigationContainer>
     </>

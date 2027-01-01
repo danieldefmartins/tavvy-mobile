@@ -1,10 +1,11 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, ActivityIndicator, TextInput,Platform, ScrollView } from 'react-native';
+import React, { useEffect, useState, useRef } from 'react';
+import { AppState, Linking, View, Text, StyleSheet, TouchableOpacity, Image, Alert, ActivityIndicator, TextInput } from 'react-native';
 import { KeyboardAvoidingView } from '../components/KeyboardSpace';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useTranslation } from 'react-i18next';
+import { Hint, Main, Quiet, StepScreen, Title } from '../components/steps/StepScreen';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 import { uploadPlacePhoto } from '../lib/placePhotoUpload';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -19,16 +20,18 @@ interface AddPhotoScreenProps {
 }
 
 export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProps) {
-  const { t } = useTranslation();
+  const copy = useReleaseCopy();
   const { user } = useAuth();
   const { placeId, placeName } = route?.params || {};
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, readPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('back');
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [isCameraReady, setIsCameraReady] = useState(false);
   const [caption, setCaption] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const cameraRef = useRef<CameraView>(null);
+  // Somebody who allows the camera in the phone's settings comes back to a working camera.
+  useEffect(() => { const change = AppState.addEventListener('change', state => { if (state === 'active') void readPermission().catch(() => {}); }); return () => change.remove(); }, [readPermission]);
 
   const takePicture = async () => {
     if (cameraRef.current && isCameraReady) {
@@ -41,21 +44,18 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
           setCapturedImage(photo.uri);
         }
       } catch (error) {
-        Alert.alert('Error', 'Failed to take picture');
+        Alert.alert(copy('The photo was not taken. Please try again.'));
       }
     }
   };
 
   const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.8,
-    });
-
-    if (!result.canceled) {
-      setCapturedImage(result.assets[0].uri);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.8 });
+      if (!result.canceled) setCapturedImage(result.assets[0].uri);
+    } catch (error) {
+      console.warn('[photo] gallery', error);
+      Alert.alert(copy('Your photos could not open. Allow photos for Tavvy in your phone settings.'));
     }
   };
 
@@ -63,7 +63,7 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
     if (!capturedImage || !placeId || isUploading) return;
 
     if (!user?.id) {
-      Alert.alert('Sign In Required', 'Please sign in to add photos.');
+      Alert.alert(copy('Sign in to add a photo.'));
       return;
     }
 
@@ -75,13 +75,13 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
       await uploadPlacePhoto(placeId, user.id, new Uint8Array(arrayBuffer), caption);
 
       // 5. Success!
-      Alert.alert('Photo Added!', `Your photo of ${placeName || 'this place'} has been added.`, [
-        { text: 'OK', onPress: () => navigation.goBack() }
+      Alert.alert(copy('Thank you'), copy('Your photo was added.'), [
+        { text: copy('OK'), onPress: () => navigation.goBack() }
       ]);
 
     } catch (error: any) {
       console.error('Photo upload error:', error);
-      Alert.alert('Error', error.message || 'Something went wrong. Please try again.');
+      Alert.alert(copy('That did not save. Check your internet and try again.'));
     } finally {
       setIsUploading(false);
     }
@@ -92,22 +92,17 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
     setCaption('');
   };
 
-  if (!permission) {
+  if (!permission && !capturedImage) {
     return <View style={styles.container}><ActivityIndicator size="large" color="#2DD4BF" /></View>;
   }
 
-  if (!permission.granted) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.message}>No access to camera</Text>
-        <TouchableOpacity onPress={requestPermission} style={styles.backButtonLarge}>
-          <Text style={styles.backButtonText}>Grant Permission</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButtonLarge, { marginTop: 12, backgroundColor: '#666' }]}>
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </TouchableOpacity>
-      </View>
-    );
+  // No camera allowed is no reason to stop: a picture from the phone works without it.
+  if (!permission?.granted && !capturedImage) {
+    const askable = permission?.canAskAgain !== false;
+    return <StepScreen step={0} of={0} onBack={() => navigation.goBack()}><Title kicker={placeName}>{copy('Add a photo')}</Title>
+      <Main text={copy('Choose from your photos')} onPress={() => void pickImage()} />
+      <Quiet text={copy(askable ? 'Take a photo' : 'Open Settings')} onPress={() => { if (askable) void requestPermission().catch(() => {}); else void Linking.openSettings().catch(() => {}); }} />
+      {!askable && <Hint center>{copy('To take a photo here, allow the camera for Tavvy in your phone settings.')}</Hint>}</StepScreen>;
   }
 
   return (
@@ -120,7 +115,7 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
           <Image source={{ uri: capturedImage }} style={styles.previewImage} />
           <View style={styles.previewOverlay}>
             <View style={styles.previewHeader}>
-              <TouchableOpacity onPress={handleRetake} style={styles.iconButton}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Close')} onPress={handleRetake} style={styles.iconButton}>
                 <Ionicons name="close" size={28} color="#fff" />
               </TouchableOpacity>
             </View>
@@ -129,7 +124,8 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
               <View style={styles.captionContainer}>
                 <TextInput
                   style={styles.captionInput}
-                  placeholder="Add a caption (optional)"
+                  placeholder={copy('Add a caption (optional)')}
+                  accessibilityLabel={copy('Add a caption (optional)')}
                   placeholderTextColor="rgba(255,255,255,0.5)"
                   value={caption}
                   onChangeText={setCaption}
@@ -140,7 +136,7 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
               </View>
               <View style={styles.previewFooter}>
                 <TouchableOpacity onPress={handleRetake} style={styles.secondaryButton} disabled={isUploading}>
-                  <Text style={styles.secondaryButtonText}>Retake</Text>
+                  <Text style={styles.secondaryButtonText}>{copy(permission?.granted ? 'Retake' : 'Cancel')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                   onPress={handleSave} 
@@ -150,10 +146,10 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
                   {isUploading ? (
                     <View style={styles.uploadingRow}>
                       <ActivityIndicator size="small" color="#fff" />
-                      <Text style={[styles.primaryButtonText, { marginLeft: 8 }]}>Uploading...</Text>
+                      <Text style={[styles.primaryButtonText, { marginLeft: 8 }]}>{copy('Uploading…')}</Text>
                     </View>
                   ) : (
-                    <Text style={styles.primaryButtonText}>Use Photo</Text>
+                    <Text style={styles.primaryButtonText}>{copy('Use photo')}</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -169,11 +165,11 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
         >
           <View style={styles.cameraOverlay}>
             <View style={styles.cameraHeader}>
-              <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Close')} onPress={() => navigation.goBack()} style={styles.iconButton}>
                 <Ionicons name="close" size={28} color="#fff" />
               </TouchableOpacity>
-              <Text style={styles.cameraTitle}>{placeName || 'Add Photo'}</Text>
-              <TouchableOpacity 
+              <Text style={styles.cameraTitle}>{placeName || copy('Add a photo')}</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Turn the camera')}
                 onPress={() => setFacing(facing === 'back' ? 'front' : 'back')} 
                 style={styles.iconButton}
               >
@@ -182,11 +178,11 @@ export default function AddPhotoScreen({ route, navigation }: AddPhotoScreenProp
             </View>
 
             <View style={styles.cameraFooter}>
-              <TouchableOpacity onPress={pickImage} style={styles.galleryButton}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Choose from your photos')} onPress={() => void pickImage()} style={styles.galleryButton}>
                 <Ionicons name="images-outline" size={24} color="#fff" />
               </TouchableOpacity>
               
-              <TouchableOpacity onPress={takePicture} style={styles.captureButton}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Take the photo')} onPress={takePicture} style={styles.captureButton}>
                 <View style={styles.captureInner} />
               </TouchableOpacity>
               
@@ -205,11 +201,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  message: {
-    color: '#fff',
-    fontSize: 16,
-    marginBottom: 20,
   },
   camera: {
     flex: 1,
@@ -342,16 +333,5 @@ const styles = StyleSheet.create({
   uploadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  backButtonLarge: {
-    backgroundColor: '#2DD4BF',
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  backButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
   },
 });

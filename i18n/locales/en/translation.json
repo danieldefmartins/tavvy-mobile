@@ -1379,6 +1379,15 @@
     "notCrew": "You're not set up as a crew member yet."
   },
   "release": {
+    "andr1": "No internet connection",
+    "andr2": "Your internet is not stable",
+    "andr3": "Choose from your photos",
+    "andr4": "Open Settings",
+    "andr5": "Add a caption (optional)",
+    "andr6": "Sign in to add a photo.",
+    "andr7": "Uploading…",
+    "andr8": "Your photo was added.",
+    "andr9": "To take a photo here, allow the camera for Tavvy in your phone settings.",
     "safe16": "You need to be 13 or older to have a Tavvy account. You can look around without one.",
     "safe1": "Report this chat",
     "safe2": "Report this card",

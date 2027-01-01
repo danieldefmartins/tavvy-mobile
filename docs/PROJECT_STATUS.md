@@ -1,5 +1,21 @@
 # Tavvy current engineering status
 
+## Faults found by an outside review, fixed before the first Android test — January 1, 2027 (NOT released)
+
+- Photo, review, claim and ship buttons work from Tools, Explore and the provider pages too: the missing pages are
+  registered in those stacks in `App.tsx`. `first-test-fixes.test.cjs` walks every page and fails on a dead button.
+- Without the camera a picture from the phone can still be added; a final "no" offers the phone's settings.
+- Happening Now shows the town question at once, looks for the position for 10 seconds at most, ignores a position that
+  comes after a town was chosen, and starts a new town without the old category.
+- Offline warning, add-photo page and photo list are translated in 17 languages.
+- `lib/placeLinks.ts`: `https://tavvy.com/app/place/<id>` and `tavvy://place/<id>` open the place, home stays underneath.
+  Android needs one file on the website before it hands over https links (until then they open the browser, as today):
+  `/.well-known/assetlinks.json` with the app ID and the SHA-256 of Google's app signing key (Play Console > App
+  integrity, exists after the first upload). iPhone additionally needs Associated Domains in the Apple account; not prepared.
+
+Server work is unchanged and still waits for the owner. New, tested in memory only: `supabase/manual/` has a read-only
+check to run before `202701010001`/`202701010002` and an undo for `202701010001`.
+
 ## Age question from the store — January 1, 2027 (own commit, NOT released)
 
 `modules/age-signal` is the shared piece of our games as a local Expo module; `lib/ageSignal.ts` holds the rules,

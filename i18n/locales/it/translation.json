@@ -1344,6 +1344,15 @@
     "goBack": "Indietro"
   },
   "release": {
+    "andr1": "Nessuna connessione a Internet",
+    "andr2": "La tua connessione è instabile",
+    "andr3": "Scegli dalle tue foto",
+    "andr4": "Apri Impostazioni",
+    "andr5": "Aggiungi una didascalia (facoltativa)",
+    "andr6": "Accedi per aggiungere una foto.",
+    "andr7": "Caricamento…",
+    "andr8": "La tua foto è stata aggiunta.",
+    "andr9": "Per scattare una foto qui, consenti la fotocamera a Tavvy nelle impostazioni del telefono.",
     "safe16": "Devi avere almeno 13 anni per avere un account Tavvy. Puoi esplorare anche senza.",
     "safe1": "Segnala questa chat",
     "safe2": "Segnala questo biglietto",

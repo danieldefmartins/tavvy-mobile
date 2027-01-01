@@ -18,6 +18,7 @@ import { supabase } from '../lib/supabaseClient';
 import ContentSafetyActions,{CONTENT_SAFETY_CHANGED} from '../components/ContentSafetyActions';
 import {useAuth} from '../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 
 const { width, height } = Dimensions.get('window');
 const COLUMN_COUNT = 3;
@@ -47,7 +48,7 @@ interface PlacePhotosScreenProps {
 }
 
 export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScreenProps) {
-  const { t } = useTranslation();
+  const copy = useReleaseCopy(), locale = useTranslation().i18n.language || 'en';
   const { placeId, placeName, photos: initialPhotos } = route.params;
   
   const {user}=useAuth();
@@ -81,7 +82,7 @@ export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScre
           id: photo.id,
           url: photo.url,
           user_id: photo.user_id,
-          user_name: photo.users?.display_name || 'Anonymous',
+          user_name: photo.users?.display_name,
           user_avatar: photo.users?.avatar_url,
           caption: photo.caption,
           created_at: photo.created_at,
@@ -90,7 +91,7 @@ export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScre
         if(generation===readGeneration.current)setPhotos(mappedPhotos);
       }
     } catch (error) {
-      if(generation===readGeneration.current)setLoadError('Photos could not be loaded. Please try again.');
+      if(generation===readGeneration.current)setLoadError('Photos could not be loaded.');
     } finally {
       if(generation===readGeneration.current)setLoading(false);
     }
@@ -130,7 +131,7 @@ export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScre
   // Format date
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -177,7 +178,7 @@ export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScre
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={styles.loadingText}>Loading photos...</Text>
+        <Text style={styles.loadingText}>{copy('Loading…')}</Text>
       </View>
     );
   }
@@ -189,21 +190,21 @@ export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScre
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={styles.backButton} accessibilityRole="button" accessibilityLabel={copy('Back')}
           onPress={() => navigation.goBack()}
         >
           <Ionicons name="arrow-back" size={24} color="#000" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>{placeName}</Text>
-          <Text style={styles.headerSubtitle}>{photos.length} photos</Text>
+          <Text style={styles.headerSubtitle}>{copy('Photos')} · {photos.length}</Text>
         </View>
-        <TouchableOpacity style={styles.addButton} onPress={handleAddPhoto}>
+        <TouchableOpacity style={styles.addButton} accessibilityRole="button" accessibilityLabel={copy('Add a photo')} onPress={handleAddPhoto}>
           <Ionicons name="add" size={28} color="#007AFF" />
         </TouchableOpacity>
       </View>
 
-      {loadError&&<View style={{padding:20}}><Text accessibilityRole="alert">{loadError}</Text><TouchableOpacity accessibilityRole="button" style={{minHeight:44,padding:12}} onPress={()=>setRefresh(v=>v+1)}><Text>Try again</Text></TouchableOpacity></View>}
+      {loadError&&<View style={{padding:20}}><Text accessibilityRole="alert">{copy(loadError)}</Text><TouchableOpacity accessibilityRole="button" style={{minHeight:44,padding:12}} onPress={()=>setRefresh(v=>v+1)}><Text>{copy('Try again')}</Text></TouchableOpacity></View>}
       {/* Photo Grid */}
       {loadError ? null : photos.length > 0 ? (
         <FlatList
@@ -217,11 +218,11 @@ export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScre
       ) : (
         <View style={styles.emptyContainer}>
           <Ionicons name="images-outline" size={64} color="#ccc" />
-          <Text style={styles.emptyTitle}>No Photos Yet</Text>
-          <Text style={styles.emptyText}>Be the first to share a photo of this place!</Text>
+          <Text style={styles.emptyTitle}>{copy('No photos yet')}</Text>
+          <Text style={styles.emptyText}>{copy('Share photos of the place')}</Text>
           <TouchableOpacity style={styles.emptyButton} onPress={handleAddPhoto}>
             <Ionicons name="camera" size={20} color="#fff" />
-            <Text style={styles.emptyButtonText}>Add Photo</Text>
+            <Text style={styles.emptyButtonText}>{copy('Add a photo')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -239,7 +240,7 @@ export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScre
           {/* Fullscreen Header */}
           <View style={styles.fullscreenHeader}>
             <TouchableOpacity
-              style={styles.fullscreenCloseButton}
+              style={styles.fullscreenCloseButton} accessibilityRole="button" accessibilityLabel={copy('Close')}
               onPress={closeFullscreen}
             >
               <Ionicons name="close" size={28} color="#fff" />
@@ -286,9 +287,7 @@ export default function PlacePhotosScreen({ route, navigation }: PlacePhotosScre
                     </View>
                   )}
                   <View>
-                    <Text style={styles.userName}>
-                      {selectedPhoto.user_name || 'Anonymous'}
-                    </Text>
+                    {!!selectedPhoto.user_name && <Text style={styles.userName}>{selectedPhoto.user_name}</Text>}
                     <Text style={styles.photoDate}>
                       {formatDate(selectedPhoto.created_at)}
                     </Text>

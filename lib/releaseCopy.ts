@@ -1,5 +1,14 @@
 /** Explicit UI copy only. Never apply to user or place content. */
 export const RELEASE_COPY_KEYS: Record<string, string> = {
+  "No internet connection": "andr1",
+  "Your internet is not stable": "andr2",
+  "Choose from your photos": "andr3",
+  "Open Settings": "andr4",
+  "Add a caption (optional)": "andr5",
+  "Sign in to add a photo.": "andr6",
+  "Uploading…": "andr7",
+  "Your photo was added.": "andr8",
+  "To take a photo here, allow the camera for Tavvy in your phone settings.": "andr9",
   "You need to be 13 or older to have a Tavvy account. You can look around without one.": "safe16",
   "Report this chat": "safe1",
   "Report this card": "safe2",

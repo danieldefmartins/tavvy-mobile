@@ -1344,6 +1344,15 @@
     "goBack": "Ga terug"
   },
   "release": {
+    "andr1": "Geen internetverbinding",
+    "andr2": "Je internet is niet stabiel",
+    "andr3": "Kies uit je foto’s",
+    "andr4": "Instellingen openen",
+    "andr5": "Voeg een bijschrift toe (optioneel)",
+    "andr6": "Log in om een foto toe te voegen.",
+    "andr7": "Uploaden…",
+    "andr8": "Je foto is toegevoegd.",
+    "andr9": "Om hier een foto te maken, geef je Tavvy toegang tot de camera in de instellingen van je telefoon.",
     "safe16": "Je moet 13 jaar of ouder zijn voor een Tavvy-account. Zonder account kun je gewoon rondkijken.",
     "safe1": "Deze chat melden",
     "safe2": "Deze kaart melden",

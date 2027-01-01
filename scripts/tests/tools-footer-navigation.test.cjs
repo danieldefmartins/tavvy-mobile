@@ -3,7 +3,7 @@ const file = path.join(__dirname, '../../App.tsx'), text = fs.readFileSync(file,
 const functions = tree.statements.filter(node => ts.isFunctionDeclaration(node) && ['TabNavigator', 'AppsStack'].includes(node.name?.text));
 const componentNames = new Set();
 function collect(node) {
-  if (ts.isJsxAttribute(node) && node.name.getText(tree) === 'component' && node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression && ts.isIdentifier(node.initializer.expression)) componentNames.add(node.initializer.expression.text);
+  if (ts.isJsxAttribute(node) && node.name.getText(tree) === 'component' && node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression) { const page = ts.isAsExpression(node.initializer.expression) ? node.initializer.expression.expression : node.initializer.expression; if (ts.isIdentifier(page)) componentNames.add(page.text); }
   ts.forEachChild(node, collect);
 }
 functions.forEach(collect);

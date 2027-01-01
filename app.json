@@ -88,6 +88,14 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE"
       ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "tavvy.com", "pathPrefix": "/app/place/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "edgeToEdgeEnabled": true,

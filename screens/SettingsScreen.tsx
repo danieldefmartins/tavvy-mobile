@@ -51,10 +51,12 @@ export default function SettingsScreen() {
     setAppSetting(key, value);
   };
 
+  // Settings also opens from the Pros pages, which have no Tools page of their own.
+  const goToTools = () => (navigation as any).navigate('Apps', { screen: 'AppsMain' });
   const handleSignOut = async () => {
     try {
       await signOut();
-      navigation.navigate('AppsMain' as never);
+      goToTools();
     } catch (error) {
       console.error('Error signing out:', error);
     }
@@ -90,7 +92,7 @@ export default function SettingsScreen() {
       await deleteCurrentAccount();
       if (!deletionGuard.current(ticket)) return;
       Alert.alert(deletionCopy.successTitle, deletionCopy.successMessage, [
-        { text: deletionCopy.close, onPress: () => { signOut().catch(() => {}); navigation.navigate('AppsMain' as never); } },
+        { text: deletionCopy.close, onPress: () => { signOut().catch(() => {}); goToTools(); } },
       ]);
     } catch (error) {
       if (!deletionGuard.current(ticket)) return;

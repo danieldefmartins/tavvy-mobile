@@ -1379,6 +1379,15 @@
     "notCrew": "Aún no estás configurado como parte del equipo."
   },
   "release": {
+    "andr1": "Sin conexión a internet",
+    "andr2": "Tu internet es inestable",
+    "andr3": "Elegir de tus fotos",
+    "andr4": "Abrir Ajustes",
+    "andr5": "Agrega una descripción (opcional)",
+    "andr6": "Inicia sesión para agregar una foto.",
+    "andr7": "Subiendo…",
+    "andr8": "Tu foto se agregó.",
+    "andr9": "Para tomar una foto aquí, permite la cámara para Tavvy en los ajustes del teléfono.",
     "safe16": "Debes tener 13 años o más para tener una cuenta de Tavvy. Puedes explorar sin cuenta.",
     "safe1": "Denunciar este chat",
     "safe2": "Denunciar esta tarjeta",

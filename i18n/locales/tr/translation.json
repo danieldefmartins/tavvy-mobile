@@ -1344,6 +1344,15 @@
     "goBack": "Geri dön"
   },
   "release": {
+    "andr1": "İnternet bağlantısı yok",
+    "andr2": "İnternetin kararlı değil",
+    "andr3": "Fotoğraflarından seç",
+    "andr4": "Ayarları aç",
+    "andr5": "Açıklama ekle (isteğe bağlı)",
+    "andr6": "Fotoğraf eklemek için giriş yap.",
+    "andr7": "Yükleniyor…",
+    "andr8": "Fotoğrafın eklendi.",
+    "andr9": "Burada fotoğraf çekmek için telefon ayarlarından Tavvy’ye kamera izni ver.",
     "safe16": "Tavvy hesabı için 13 yaşında veya daha büyük olmalısın. Hesap olmadan da gezebilirsin.",
     "safe1": "Bu sohbeti bildir",
     "safe2": "Bu kartı bildir",

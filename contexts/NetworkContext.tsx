@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
 import { View, Text, StyleSheet, Animated, AppState, AppStateStatus, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 
 // Safe import of expo-network with fallback
 let Network: any = null;
@@ -38,6 +39,7 @@ interface NetworkProviderProps {
  * Uses expo-network with safe fallback if native module is unavailable.
  */
 export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) => {
+  const copy = useReleaseCopy();
   const [networkState, setNetworkState] = useState<NetworkContextType>({
     isConnected: true,
     isInternetReachable: true,
@@ -128,6 +130,7 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
     };
   }, [showBanner]);
 
+  const offlineText = networkState.isConnected ? copy('Your internet is not stable') : copy('No internet connection');
   return (
     <NetworkContext.Provider value={networkState}>
       {children}
@@ -148,13 +151,11 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
             },
           ]}
           accessibilityRole="alert"
-          accessibilityLabel="No internet connection"
+          accessibilityLabel={offlineText}
         >
           <Ionicons name="cloud-offline" size={18} color="#fff" />
           <Text style={styles.bannerText}>
-            {!networkState.isConnected 
-              ? 'No internet connection' 
-              : 'Connection is unstable'}
+            {offlineText}
           </Text>
         </Animated.View>
       )}

@@ -1344,6 +1344,15 @@
     "goBack": "Voltar"
   },
   "release": {
+    "andr1": "Sem conexão com a internet",
+    "andr2": "Sua internet está instável",
+    "andr3": "Escolher das suas fotos",
+    "andr4": "Abrir Ajustes",
+    "andr5": "Adicione uma legenda (opcional)",
+    "andr6": "Entre na sua conta para adicionar uma foto.",
+    "andr7": "Enviando…",
+    "andr8": "Sua foto foi adicionada.",
+    "andr9": "Para tirar uma foto aqui, permita a câmera para o Tavvy nos ajustes do celular.",
     "safe16": "É preciso ter 13 anos ou mais para ter uma conta no Tavvy. Você pode explorar sem conta.",
     "safe1": "Denunciar esta conversa",
     "safe2": "Denunciar este cartão",

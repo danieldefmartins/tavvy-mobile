@@ -1344,6 +1344,15 @@
     "goBack": "Kembali"
   },
   "release": {
+    "andr1": "Tidak ada koneksi internet",
+    "andr2": "Internet Anda tidak stabil",
+    "andr3": "Pilih dari foto Anda",
+    "andr4": "Buka Pengaturan",
+    "andr5": "Tambahkan keterangan (opsional)",
+    "andr6": "Masuk untuk menambahkan foto.",
+    "andr7": "Mengunggah…",
+    "andr8": "Foto Anda telah ditambahkan.",
+    "andr9": "Untuk mengambil foto di sini, izinkan kamera untuk Tavvy di pengaturan ponsel Anda.",
     "safe16": "Kamu harus berusia 13 tahun atau lebih untuk punya akun Tavvy. Kamu tetap bisa melihat-lihat tanpa akun.",
     "safe1": "Laporkan obrolan ini",
     "safe2": "Laporkan kartu ini",

@@ -1344,6 +1344,15 @@
     "goBack": "Quay lại"
   },
   "release": {
+    "andr1": "Không có kết nối internet",
+    "andr2": "Internet của bạn không ổn định",
+    "andr3": "Chọn từ ảnh của bạn",
+    "andr4": "Mở Cài đặt",
+    "andr5": "Thêm chú thích (không bắt buộc)",
+    "andr6": "Đăng nhập để thêm ảnh.",
+    "andr7": "Đang tải lên…",
+    "andr8": "Ảnh của bạn đã được thêm.",
+    "andr9": "Để chụp ảnh tại đây, hãy cho phép Tavvy dùng máy ảnh trong cài đặt điện thoại.",
     "safe16": "Bạn cần từ 13 tuổi trở lên để có tài khoản Tavvy. Bạn vẫn có thể xem mà không cần tài khoản.",
     "safe1": "Báo cáo cuộc trò chuyện này",
     "safe2": "Báo cáo danh thiếp này",

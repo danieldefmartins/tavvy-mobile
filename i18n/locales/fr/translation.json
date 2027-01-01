@@ -1344,6 +1344,15 @@
     "goBack": "Retour"
   },
   "release": {
+    "andr1": "Pas de connexion Internet",
+    "andr2": "Votre connexion est instable",
+    "andr3": "Choisir dans vos photos",
+    "andr4": "Ouvrir les réglages",
+    "andr5": "Ajouter une légende (facultatif)",
+    "andr6": "Connectez-vous pour ajouter une photo.",
+    "andr7": "Envoi…",
+    "andr8": "Votre photo a été ajoutée.",
+    "andr9": "Pour prendre une photo ici, autorisez l’appareil photo pour Tavvy dans les réglages du téléphone.",
     "safe16": "Il faut avoir 13 ans ou plus pour avoir un compte Tavvy. Vous pouvez explorer sans compte.",
     "safe1": "Signaler cette discussion",
     "safe2": "Signaler cette carte",

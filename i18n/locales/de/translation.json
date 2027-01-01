@@ -1344,6 +1344,15 @@
     "goBack": "Zurück"
   },
   "release": {
+    "andr1": "Keine Internetverbindung",
+    "andr2": "Dein Internet ist instabil",
+    "andr3": "Aus deinen Fotos auswählen",
+    "andr4": "Einstellungen öffnen",
+    "andr5": "Bildtext hinzufügen (optional)",
+    "andr6": "Melde dich an, um ein Foto hinzuzufügen.",
+    "andr7": "Wird hochgeladen…",
+    "andr8": "Dein Foto wurde hinzugefügt.",
+    "andr9": "Um hier ein Foto zu machen, erlaube Tavvy die Kamera in den Einstellungen deines Handys.",
     "safe16": "Für ein Tavvy-Konto musst du mindestens 13 Jahre alt sein. Du kannst dich auch ohne Konto umsehen.",
     "safe1": "Diesen Chat melden",
     "safe2": "Diese Karte melden",
