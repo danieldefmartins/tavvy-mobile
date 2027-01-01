@@ -7,6 +7,7 @@
 - Without the camera a picture from the phone can still be added; a final "no" offers the phone's settings.
 - Happening Now shows the town question at once, looks for the position for 10 seconds at most, ignores a position that
   comes after a town was chosen, and starts a new town without the old category.
+- The offline warning sits above the tab bar; at the top it covered the Back button on every page.
 - Offline warning, add-photo page and photo list are translated in 17 languages.
 - `lib/placeLinks.ts`: `https://tavvy.com/app/place/<id>` and `tavvy://place/<id>` open the place, home stays underneath.
   Android needs one file on the website before it hands over https links (until then they open the browser, as today):

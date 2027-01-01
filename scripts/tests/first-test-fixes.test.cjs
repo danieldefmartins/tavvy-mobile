@@ -99,3 +99,6 @@ test('offline warning and photo pages have no fixed English and every phrase exi
   assert(phrases.size > 20);
   for (const language of locales) { const words = JSON.parse(read(`i18n/locales/${language}/translation.json`)); for (const text of phrases) { const key = lower[text.toLowerCase()], found = key ? words.release[key] : (EXISTING_COPY_KEYS[text.toLowerCase()] || '').split('.').reduce((at, part) => at?.[part], words); assert(found, `${language}: ${text}`); } }
 });
+test('the offline warning does not cover the Back button or catch taps', () => {
+  const source = read('contexts/NetworkContext.tsx'); assert.match(source, /<Animated\.View pointerEvents="none"/); assert.match(source, /\{ bottom: bottom \+ 68 \}/); assert.doesNotMatch(source, /\btop: \d/);
+});

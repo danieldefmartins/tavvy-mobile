@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
 import { View, Text, StyleSheet, Animated, AppState, AppStateStatus, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReleaseCopy } from '../hooks/useReleaseCopy';
 
 // Safe import of expo-network with fallback
@@ -39,7 +40,7 @@ interface NetworkProviderProps {
  * Uses expo-network with safe fallback if native module is unavailable.
  */
 export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) => {
-  const copy = useReleaseCopy();
+  const copy = useReleaseCopy(), { bottom } = useSafeAreaInsets();
   const [networkState, setNetworkState] = useState<NetworkContextType>({
     isConnected: true,
     isInternetReachable: true,
@@ -137,15 +138,17 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
       
       {/* Offline Banner */}
       {showBanner && (
-        <Animated.View 
+        // Above the tab bar and never in the way of a tap: at the top it covered the Back button.
+        <Animated.View pointerEvents="none"
           style={[
             styles.banner,
+            { bottom: bottom + 68 },
             {
               opacity: bannerAnim,
               transform: [{
                 translateY: bannerAnim.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [-50, 0],
+                  outputRange: [50, 0],
                 }),
               }],
             },
@@ -166,7 +169,6 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
 const styles = StyleSheet.create({
   banner: {
     position: 'absolute',
-    top: 50,
     left: 16,
     right: 16,
     backgroundColor: '#EF4444',
