@@ -1539,6 +1539,7 @@ const baseStyles = {
     marginBottom: 8,
   },
   signalBarText: {
+    flex: 1,
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '600',
