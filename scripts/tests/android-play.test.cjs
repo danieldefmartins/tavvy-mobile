@@ -18,3 +18,13 @@ test('Stripe and the Apple purchase library stay out of the Android app', () => 
   const { dependencies } = require(path.join(root, 'react-native.config.js'));
   for (const name of ['react-native-iap', '@stripe/stripe-react-native']) assert.equal(dependencies[name].platforms.android, null);
 });
+test('the Android app ID is one setting', () => {
+  const config = require(path.join(root, 'app.config.js')), before = { ...process.env }, current = app.android.package;
+  const named = require('node:child_process').execFileSync('git', ['grep', '-lF', '-e', current, '--', '.', ':!docs'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+  assert.deepEqual(named, ['app.json']);
+  try {
+    delete process.env.GOOGLE_SERVICES_JSON; delete process.env.TAVVY_ANDROID_ID; assert.equal(config({ config: app }).android.package, current);
+    process.env.TAVVY_ANDROID_ID = 'com.example.trial'; const changed = config({ config: app }); assert.equal(changed.android.package, 'com.example.trial'); assert.equal(changed.android.versionCode, app.android.versionCode); assert.equal(changed.ios.bundleIdentifier, app.ios.bundleIdentifier);
+    process.env.TAVVY_ANDROID_ID = 'not valid'; assert.throws(() => config({ config: app }), /Not an Android app ID/);
+  } finally { process.env = before; }
+});

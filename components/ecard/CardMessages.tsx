@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabaseClient';
 import { useReleaseCopy } from '../../hooks/useReleaseCopy';
 import { timeAgo } from '../../lib/timeAgo';
+import ContentSafetyActions from '../ContentSafetyActions';
 import ECardSheet from './ECardSheet';
 import { ecardColors } from './shared-theme';
 
@@ -112,7 +113,8 @@ export default function CardMessages({ cardId, isDark, civic }: { cardId: string
       {!!problem && <Text accessibilityRole="alert" style={[styles.problem, { color: c.bad }]}>{copy(problem)}</Text>}
       <View style={styles.composer}><TextInput multiline maxLength={2000} value={reply} onChangeText={setReply} accessibilityLabel={copy('Write a reply')} placeholder={copy('Write a reply')} placeholderTextColor={c.muted} style={[styles.input, styles.replyInput, { backgroundColor: c.soft, color: c.text }]} />
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Send')} disabled={!reply.trim() || !!busy || chat !== 'ready'} onPress={() => void send()} style={[styles.send, { backgroundColor: c.accent, opacity: !reply.trim() || busy || chat !== 'ready' ? 0.45 : 1 }]}><Ionicons name="arrow-up" size={22} color="#FFFFFF" /></TouchableOpacity></View>
-      <TouchableOpacity accessibilityRole="button" disabled={!!busy} onPress={() => void moveSpam()} style={styles.spam}><Text style={{ color: c.muted, fontSize: 15 }}>{copy(open.folder === 'primary' ? 'This is spam' : 'Not spam')}</Text></TouchableOpacity>
+      <View style={styles.more}><TouchableOpacity accessibilityRole="button" disabled={!!busy} onPress={() => void moveSpam()} style={styles.spam}><Text style={{ color: c.muted, fontSize: 15 }}>{copy(open.folder === 'primary' ? 'This is spam' : 'Not spam')}</Text></TouchableOpacity>
+        <ContentSafetyActions key={open.id} kind="ecard_chat" contentId={open.id} onChanged={() => open.folder === 'primary' ? void moveSpam() : setOpen(null)} trigger={show => <TouchableOpacity accessibilityRole="button" onPress={show} style={styles.spam}><Text style={{ color: c.muted, fontSize: 15 }}>{copy('Report or block')}</Text></TouchableOpacity>} /></View>
     </ECardSheet>}
   </View>;
 }
@@ -123,5 +125,5 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', gap: 10, marginTop: 12 }, button: { flexGrow: 1, minHeight: 46, borderRadius: 14, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' }, buttonText: { fontSize: 16, fontWeight: '600' },
   thread: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 15 }, face: { width: 50, height: 50, borderRadius: 17, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, faceImage: { width: 50, height: 50 }, line: { flex: 1, minWidth: 0, gap: 2 }, sender: { fontSize: 17, fontWeight: '700' }, when: { alignItems: 'flex-end', gap: 6 },
   lines: { maxHeight: 380, minHeight: 160, marginBottom: 14 }, linesContent: { gap: 12 }, bubbleRow: { maxWidth: '82%', alignSelf: 'flex-start', gap: 4 }, mine: { alignSelf: 'flex-end', alignItems: 'flex-end' }, bubble: { borderRadius: 20, paddingHorizontal: 15, paddingVertical: 11 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 }, replyInput: { flex: 1, maxHeight: 130 }, send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }, spam: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 }, replyInput: { flex: 1, maxHeight: 130 }, send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }, more: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 28 }, spam: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

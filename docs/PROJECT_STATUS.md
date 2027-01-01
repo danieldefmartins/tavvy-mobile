@@ -1,5 +1,21 @@
 # Tavvy current engineering status
 
+## Reports in chats and cards, files in account deletion — January 1, 2027 (NOT deployed, NOT applied)
+
+`components/ContentSafetyActions` now also opens from a button of the screen's own (`trigger`) and is used in
+pro chats (`pro_chat`), eCard chats (`ecard_chat`) and Wallet cards (`pro_card`); public eCards have it on the
+website already. Reports land in `community_reports`, so staff see them in the admin portal under Moderation >
+Community reports, with the last 20 messages of a reported chat. Migration `202701010001` adds the kinds without
+replacing the live functions (they are renamed and called for older kinds), and one trigger refuses new messages
+in a closed chat or between people who blocked each other, also for the website.
+
+`delete-account` also clears `place-stories` and `verification-documents`.
+
+Deploy before the app that has these buttons: (1) migration `202701010001`, (2) function `delete-account`.
+Until then a report shows "not available" or "not saved", never a false thank-you; blocking a pro in a chat works as before.
+Tests: `chat-card-reports-sql` (needs `PGLITE_MODULE`), `chat-card-report-ui`, `account-deletion-files`.
+The Android app ID is one setting: `android.package` in `app.json` (`TAVVY_ANDROID_ID` tries another).
+
 ## Android for a private Google Play test — January 1, 2027 (built, NOT uploaded)
 
 Branch `android-play-0101`, on top of 1.0.2 (34). Targets Android 16; all Android settings live in

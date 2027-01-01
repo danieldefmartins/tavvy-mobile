@@ -7,7 +7,8 @@ export type DeletionResult =
   | { status: "unavailable"; code: string }
   | { status: "error"; code: string; message: string };
 
-const STORAGE_BUCKETS = ["avatars", "ecard-assets", "place-photos"] as const;
+/** Every bucket people upload to. All of them keep a person's files under a folder named after the account id. */
+const STORAGE_BUCKETS = ["avatars", "ecard-assets", "place-photos", "place-stories", "verification-documents"] as const;
 
 function stripeClient(): Stripe | null {
   const key = Deno.env.get("STRIPE_SECRET_KEY");
@@ -135,6 +136,8 @@ async function removeOwnedStorage(admin: SupabaseClient, userId: string) {
         if (error) throw error;
       }
     } catch (error) {
+      // A bucket this project never created holds nothing to delete.
+      if (/bucket not found/i.test(String((error as { message?: unknown } | null)?.message ?? ""))) continue;
       console.error(`[delete-account] Storage cleanup failed for bucket ${bucket}:`, error);
       throw error;
     }

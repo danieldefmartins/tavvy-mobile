@@ -1,12 +1,16 @@
 import { supabase } from './supabaseClient';
 
-export type ContentKind = 'place_review' | 'story' | 'universe_review' | 'event_review' | 'civic_question' | 'cruise_visit' | 'place_photo' | 'ecard_endorsement' | 'ecard' | 'pro_review';
+export type ContentKind = 'place_review' | 'story' | 'universe_review' | 'event_review' | 'civic_question' | 'cruise_visit' | 'place_photo' | 'ecard_endorsement' | 'ecard' | 'pro_review' | 'pro_chat' | 'ecard_chat' | 'pro_card';
 export type ContentReportReason = 'spam' | 'fake' | 'offensive' | 'harassment' | 'wrong_place' | 'conflict_of_interest' | 'sexual' | 'violent' | 'other';
 export type BlockedAuthor = { id: string; displayName: string; createdAt: string };
 type SafetyClient = { rpc(name: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: any }> };
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-const kinds: ContentKind[] = ['place_review','story','universe_review','event_review','civic_question','cruise_visit','place_photo','ecard_endorsement','ecard','pro_review'];
+const kinds: ContentKind[] = ['place_review','story','universe_review','event_review','civic_question','cruise_visit','place_photo','ecard_endorsement','ecard','pro_review','pro_chat','ecard_chat','pro_card'];
 const reasons: ContentReportReason[] = ['spam','fake','offensive','harassment','wrong_place','conflict_of_interest','sexual','violent','other'];
+/** A private chat is reported as a whole: one tap, no message to pick. */
+export const isChat = (kind: ContentKind) => kind === 'pro_chat' || kind === 'ecard_chat';
+/** Only the reasons that make sense for what is being reported. */
+export const reasonsFor = (kind: ContentKind): ContentReportReason[] => isChat(kind) ? ['harassment','fake','spam','offensive','sexual','violent','other'] : kind === 'ecard' || kind === 'pro_card' ? ['fake','spam','offensive','harassment','sexual','violent','other'] : reasons;
 export const CONTENT_BLOCK_SCOPE = 'Blocked authors are hidden from your reviews, stories, photos, eCards and community comments. Place summaries still include all eligible public experiences.';
 function target(kind: ContentKind, id: string) { if (!kinds.includes(kind) || !uuid(id)) throw new Error('This content could not be identified. Refresh and try again.'); }
 function failure(error: any, action: 'report'|'block'|'unblock'|'list'): Error {
