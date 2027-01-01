@@ -41,6 +41,7 @@ import { useThemeContext } from '../contexts/ThemeContext';
 import QRCode from 'react-native-qrcode-svg';
 import { saveQRCodeToCameraRoll } from '../lib/ecard/saveQRCode';
 import * as Contacts from 'expo-contacts';
+import { openNewContact } from '../lib/androidContacts';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
@@ -225,6 +226,10 @@ export default function MyDigitalCardScreen() {
   // Save to phone contacts
   const handleSaveToContacts = async () => {
     try {
+      if (Platform.OS === 'android') {
+        await openNewContact({ name: cardData.fullName, company: cardData.company, jobTitle: cardData.title, phone: cardData.phone, email: cardData.email, notes: `Digital card: ${cardUrl}` });
+        return;
+      }
       const { status } = await Contacts.requestPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert('Permission Required', 'Please allow access to contacts to save this card.');
@@ -275,7 +280,7 @@ export default function MyDigitalCardScreen() {
   // Share via SMS
   const handleShareSMS = () => {
     const message = encodeURIComponent(`Check out my digital card: ${cardUrl}`);
-    Linking.openURL(`sms:&body=${message}`);
+    Linking.openURL(Platform.OS === 'ios' ? `sms:&body=${message}` : `sms:?body=${message}`);
   };
 
   // Share via WhatsApp

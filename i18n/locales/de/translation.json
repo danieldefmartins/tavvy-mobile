@@ -3282,7 +3282,11 @@
     "night587": "{{price}} im Jahr",
     "nightb1": "Alle Reedereien",
     "nightb2": "Klarer Himmel",
-    "nightb3": "Sehr scharf"
+    "nightb3": "Sehr scharf",
+    "androidPro1": "Pro gibt es in der Android-App noch nicht",
+    "androidPro2": "Deine kostenlose Karte funktioniert vollständig. Wenn du schon Pro hast, melde dich an und es ist auch hier aktiv.",
+    "androidPro3": "Zurück zu meiner Karte",
+    "androidPro4": "Meinen Tarif prüfen"
   },
   "timeclock": {
     "title": "Stempeluhr",

@@ -5,9 +5,9 @@ import {
   StyleSheet,
   TouchableOpacity,
   Modal,
-  SafeAreaView,
-  ScrollView,
+    ScrollView,
 } from 'react-native';
+import { SafeAreaView, WINDOW } from '../AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 
 // Social platform definitions
@@ -144,7 +144,7 @@ export default function FeaturedSocialsSelector({
         presentationStyle="pageSheet"
         onRequestClose={() => setModalVisible(false)}
       >
-        <SafeAreaView style={styles.modalContainer}>
+        <SafeAreaView edges={WINDOW} style={styles.modalContainer}>
           {/* Modal Header */}
           <View style={styles.modalHeader}>
             <TouchableOpacity 

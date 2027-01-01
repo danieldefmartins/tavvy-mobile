@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useTranslation } from 'react-i18next';
 import { useEditor } from '../../../lib/ecard/EditorContext';
@@ -13,6 +13,8 @@ const SCREEN_WIDTH = 360, SCREEN_HEIGHT = 640;
 function isPreviewPage(value: string): boolean {
   try { const url = new URL(value); return url.origin === 'https://tavvy.com' && /^\/(?:[a-z]{2}(?:-[A-Za-z]{2})?\/)?app\/ecard\/studio-preview\/?$/.test(url.pathname); } catch { return false; }
 }
+/** Android names only the sender's site, without the page. Navigation is already limited to the preview page below. */
+const fromPreviewPage = (value: string) => isPreviewPage(value) || (Platform.OS === 'android' && value.replace(/\/$/, '') === 'https://tavvy.com');
 /** Uses the shared web template renderer with this editor's current in-memory data. */
 export default function StudioPreview({ isDark, onEdit }: { isDark: boolean; onEdit?: (part: EditPart) => void }) {
   const { state } = useEditor();
@@ -61,7 +63,7 @@ export function StudioPreviewFrame({ isDark, card, links, pendingUploads = 0, sh
               accessibilityLabel={copy('9:16 phone preview')} scrollEnabled showsVerticalScrollIndicator nestedScrollEnabled bounces={false}
               originWhitelist={['https://tavvy.com']} javaScriptEnabled domStorageEnabled incognito sharedCookiesEnabled={false}
               setSupportMultipleWindows={false} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
-              onLoadEnd={send} onMessage={event => { if (!isPreviewPage(event.nativeEvent.url)) return; if (event.nativeEvent.data === ECARD_PREVIEW_READY) { setError(''); setReady(true); send(); return; } if (!onEdit) return; try { const part = readEditMessage(JSON.parse(event.nativeEvent.data)); if (part) onEdit(part); } catch { /* not an edit message */ } }}
+              onLoadEnd={send} onMessage={event => { if (!fromPreviewPage(event.nativeEvent.url)) return; if (event.nativeEvent.data === ECARD_PREVIEW_READY) { setError(''); setReady(true); send(); return; } if (!onEdit) return; try { const part = readEditMessage(JSON.parse(event.nativeEvent.data)); if (part) onEdit(part); } catch { /* not an edit message */ } }}
               onError={showLoadFailure}
               onHttpError={showLoadFailure}
               onContentProcessDidTerminate={showLoadFailure} onRenderProcessGone={showLoadFailure}

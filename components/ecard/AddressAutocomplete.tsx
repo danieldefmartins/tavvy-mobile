@@ -6,10 +6,10 @@ import {
   TextInput,
   TouchableOpacity,
   Modal,
-  SafeAreaView,
-  FlatList,
+    FlatList,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView, WINDOW } from '../AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 
 import { cleanAddressLabel, withTypedHouseNumber } from '../../lib/addPlaceFlow';
@@ -255,7 +255,7 @@ export default function AddressAutocomplete({ value, onChange }: Props) {
         presentationStyle="pageSheet"
         onRequestClose={() => setModalVisible(false)}
       >
-        <SafeAreaView style={styles.modalContainer}>
+        <SafeAreaView edges={WINDOW} style={styles.modalContainer}>
           {/* Modal Header */}
           <View style={styles.modalHeader}>
             <TouchableOpacity 

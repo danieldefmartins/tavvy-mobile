@@ -20,7 +20,10 @@
             "newArchEnabled": false
           },
           "android": {
-            "newArchEnabled": false
+            "newArchEnabled": false,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "36.0.0"
           }
         }
       ],
@@ -51,7 +54,8 @@
           "iCloudContainerEnvironment": "Production"
         }
       ],
-      "./plugins/withPodfileFix"
+      "./plugins/withPodfileFix",
+      "./plugins/withAndroidPlay"
     ],
     "ios": {
       "supportsTablet": true,
@@ -74,13 +78,19 @@
         "backgroundColor": "#FFFFFF"
       },
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
       ],
+      "blockedPermissions": [
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ],
+      "allowBackup": false,
+      "softwareKeyboardLayoutMode": "resize",
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false,
+      "versionCode": 1,
       "package": "com.danieldefmartins.tavvymobile"
     },
     "web": {

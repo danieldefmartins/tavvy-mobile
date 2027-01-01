@@ -1,3 +1,4 @@
+import { PAID_PLANS_VISIBLE } from '../lib/iapConfig';
 import React, { useState, useRef, useMemo } from 'react';
 import {
   View,
@@ -9,9 +10,9 @@ import {
   Animated,
   Image,
   StatusBar,
-  SafeAreaView,
-  Alert,
+    Alert,
 } from 'react-native';
+import { SafeAreaView } from '../components/AppSafeAreaView';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -846,7 +847,7 @@ const ECardTemplateGalleryScreen: React.FC = () => {
             {item.isPremium && !isProTemplate(item) && (
               <View style={styles.premiumBadge}>
                 <Ionicons name="star" size={12} color="#000" />
-                <Text style={styles.premiumBadgeText}>$4.99/mo</Text>
+                <Text style={styles.premiumBadgeText}>{PAID_PLANS_VISIBLE ? '$4.99/mo' : 'PRO'}</Text>
               </View>
             )}
 

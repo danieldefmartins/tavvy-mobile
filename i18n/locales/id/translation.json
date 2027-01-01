@@ -3282,7 +3282,11 @@
     "night587": "{{price}} per tahun",
     "nightb1": "Semua perusahaan pesiar",
     "nightb2": "Langit cerah",
-    "nightb3": "Sangat pedas"
+    "nightb3": "Sangat pedas",
+    "androidPro1": "Pro belum ada di aplikasi Android",
+    "androidPro2": "Kartu gratis Anda berfungsi sepenuhnya. Jika sudah punya Pro, masuklah dan Pro juga aktif di sini.",
+    "androidPro3": "Kembali ke kartu saya",
+    "androidPro4": "Periksa paket saya"
   },
   "timeclock": {
     "title": "Jam Kerja",

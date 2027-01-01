@@ -26,11 +26,11 @@ import {
   StatusBar,
   Alert,
   Image,
-  KeyboardAvoidingView,
   ActivityIndicator,
   Modal,
   Animated,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../components/KeyboardSpace';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -1265,9 +1265,9 @@ export default function CreateDigitalCardScreen() {
 
   // Render link modal
   const renderLinkModal = () => (
-    <Modal visible={showLinkModal} animationType="slide" transparent>
+    <Modal visible={showLinkModal} onRequestClose={() => setShowLinkModal(false)} animationType="slide" transparent>
       <KeyboardAvoidingView 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
         style={styles.modalOverlay}
       >
         <TouchableOpacity 
@@ -1423,7 +1423,7 @@ export default function CreateDigitalCardScreen() {
 
       {/* Content */}
       <KeyboardAvoidingView 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
         style={styles.content}
         keyboardVerticalOffset={100}
       >

@@ -4,14 +4,14 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
+    StatusBar,
   ScrollView,
   TextInput,
   Alert,
   Switch,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from '../../components/AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../contexts/AuthContext';

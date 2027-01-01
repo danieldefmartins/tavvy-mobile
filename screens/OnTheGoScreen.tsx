@@ -1,4 +1,5 @@
 /** Food trucks and other businesses that move around: who is out now, and who is coming. Same as the website. */
+import { streetMapProps, TILES_IN_STYLE } from '../lib/streetMap';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, Text, TouchableOpacity, View } from 'react-native';
 import MapLibreGL from '@maplibre/maplibre-react-native';
@@ -21,7 +22,7 @@ export default function OnTheGoScreen() {
   const navigation = useNavigation<any>(), copy = useReleaseCopy(), word = useCatalogCopy(), c = useStepColors(), locale = useTranslation().i18n.language || 'en';
   const discovery = useOnTheGoDiscovery(`${process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://scasgwrikoqdwlwlwcff.supabase.co'}/functions/v1/live-onthego-map-data?include_scheduled=true`), all = discovery.businesses;
   const [here, setHere] = useState<[number, number] | null>(null), [locating, setLocating] = useState(false), [refused, setRefused] = useState(false), [filter, setFilter] = useState('all'), [query, setQuery] = useState(''), [map, setMap] = useState(false), [shown, setShown] = useState(20), [selected, setSelected] = useState(''), [mine, setMine] = useState(false);
-  const locate = async () => { if (here) { setHere(null); return; } setRefused(false); setLocating(true); try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error(); const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); setHere([coords.latitude, coords.longitude]); } catch { setRefused(true); } finally { setLocating(false); } };
+  const locate = async () => { if (here) { setHere(null); return; } setRefused(false); setLocating(true); try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error(); const { coords } = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false, accuracy: Location.Accuracy.Balanced }); setHere([coords.latitude, coords.longitude]); } catch { setRefused(true); } finally { setLocating(false); } };
   const visible = useMemo(() => selectBusinesses(all, filter, query, here, !!here), [all, filter, query, here]);
   // Only offer kinds that are really out there.
   const kinds = useMemo(() => BUSINESS_FILTERS.filter(([id]) => !['all', 'live', 'scheduled'].includes(id) && all.some(item => matchesBusiness(item, id))), [all]);
@@ -61,8 +62,8 @@ function TruckMap({ businesses, here, onOpen }: { businesses: MobileBusiness[]; 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const pin = (id: string, point: [number, number], color: string, size: number, press?: () => void) => <MapLibreGL.PointAnnotation key={id} id={id} coordinate={[point[1], point[0]]} onSelected={press}><View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, borderWidth: 3, borderColor: '#fff' }} /></MapLibreGL.PointAnnotation>;
-  return <><View style={{ height: 340, borderRadius: 20, overflow: 'hidden', marginTop: 14 }}><MapLibreGL.MapView style={{ flex: 1 }} logoEnabled={false} attributionEnabled>
-    <MapLibreGL.RasterSource id="onthego-raster" tileUrlTemplates={['https://tile.openstreetmap.org/{z}/{x}/{y}.png']} tileSize={256}><MapLibreGL.RasterLayer id="onthego-layer" sourceID="onthego-raster" style={{}} /></MapLibreGL.RasterSource>
+  return <><View style={{ height: 340, borderRadius: 20, overflow: 'hidden', marginTop: 14 }}><MapLibreGL.MapView style={{ flex: 1 }} {...streetMapProps('https://tile.openstreetmap.org/{z}/{x}/{y}.png')} logoEnabled={false} attributionEnabled>
+    {!TILES_IN_STYLE && <MapLibreGL.RasterSource id="onthego-raster" tileUrlTemplates={['https://tile.openstreetmap.org/{z}/{x}/{y}.png']} tileSize={256}><MapLibreGL.RasterLayer id="onthego-layer" sourceID="onthego-raster" style={{}} /></MapLibreGL.RasterSource>}
     <MapLibreGL.Camera ref={camera} defaultSettings={{ centerCoordinate: here ? [here[1], here[0]] : [-98, 39], zoomLevel: here ? 11 : 3 }} />
     {here && pin('onthego-user', here, '#2563eb', 20)}{pins.map(({ item, point }) => pin(item.tavvy_place_id, point, item.is_live ? '#0b6b57' : '#6c2496', 30, () => setPicked(item.tavvy_place_id)))}
   </MapLibreGL.MapView></View>{chosen && <View style={{ marginTop: 10 }}><Row text={chosen.place_name} onPress={() => onOpen(chosen)} /></View>}</>;

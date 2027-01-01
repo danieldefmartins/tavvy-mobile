@@ -748,6 +748,7 @@ export async function getCurrentLocation(): Promise<{
     }
 
     const location = await Location.getCurrentPositionAsync({
+      mayShowUserSettingsDialog: false,
       accuracy: Location.Accuracy.High,
     });
 

@@ -1,6 +1,7 @@
 /** Bottom sheet used by every eCard screen. */
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView } from '../KeyboardSpace';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useReleaseCopy } from '../../hooks/useReleaseCopy';
@@ -8,8 +9,8 @@ import { ecardColors } from './shared-theme';
 
 export default function ECardSheet({ title, onClose, isDark, scroll = true, children }: { title: string; onClose: () => void; isDark: boolean; scroll?: boolean; children: React.ReactNode }) {
   const copy = useReleaseCopy(), insets = useSafeAreaInsets(), c = ecardColors(isDark);
-  return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <Modal visible statusBarTranslucent navigationBarTranslucent transparent animationType="slide" onRequestClose={onClose}>
+    <KeyboardAvoidingView style={styles.root} behavior="padding">
       <Pressable style={styles.dim} onPress={onClose} accessibilityRole="button" accessibilityLabel={copy('Close')} />
       <View accessibilityViewIsModal style={[styles.panel, { backgroundColor: c.panel, paddingBottom: Math.max(insets.bottom, 18) }]}>
         <View style={styles.top}><Text accessibilityRole="header" numberOfLines={2} style={[styles.title, { color: c.text }]}>{title}</Text>

@@ -5,12 +5,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  SafeAreaView,
-  StatusBar,
+    StatusBar,
   TextInput,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../components/KeyboardSpace';
+import { SafeAreaView } from '../../components/AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
@@ -135,7 +135,7 @@ export default function ECardAddLinkScreen({ navigation, route }: Props) {
   const renderEditStep = () => (
     <KeyboardAvoidingView 
       style={styles.editContainer}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior="padding"
     >
       <ScrollView 
         style={styles.scrollView}

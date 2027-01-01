@@ -1,3 +1,4 @@
+import { streetMapProps, TILES_IN_STYLE } from '../lib/streetMap';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, FlatList, ScrollView, TextInput, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -52,7 +53,7 @@ export default function RVCampingBrowseScreen({ navigation, route }: { navigatio
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') throw new Error();
-      const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const p = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false, accuracy: Location.Accuracy.Balanced });
       if (!alive.current) return;
       setLocation([p.coords.latitude, p.coords.longitude]); setLocationNote('');
     } catch {
@@ -75,8 +76,8 @@ export default function RVCampingBrowseScreen({ navigation, route }: { navigatio
   if (view === 'map') return <SafeAreaView style={[styles.screen,{backgroundColor:theme.background}]} edges={['top']}>
     <ToolHeader title="RV & Camping" />
     <View style={styles.mapScreen}>
-      <MapLibreGL.MapView style={StyleSheet.absoluteFill} logoEnabled={false} attributionEnabled zoomEnabled scrollEnabled rotateEnabled pitchEnabled onPress={()=>{setFiltersOpen(false);setSelectedId(null);}}>
-        <MapLibreGL.RasterSource id="rv-raster" tileUrlTemplates={[MAP_TILES[mapStyle].tileUrl]} tileSize={256}><MapLibreGL.RasterLayer id="rv-layer" sourceID="rv-raster" style={{rasterSaturation:mapStyle==='dark'?-1:0,rasterBrightnessMax:mapStyle==='dark'?.45:1}}/></MapLibreGL.RasterSource>
+      <MapLibreGL.MapView key={TILES_IN_STYLE?mapStyle:undefined} style={StyleSheet.absoluteFill} {...streetMapProps(MAP_TILES[mapStyle].tileUrl,mapStyle==='dark'?{'raster-saturation':-1,'raster-brightness-max':.45}:{})} logoEnabled={false} attributionEnabled zoomEnabled scrollEnabled rotateEnabled pitchEnabled onPress={()=>{setFiltersOpen(false);setSelectedId(null);}}>
+        {!TILES_IN_STYLE&&<MapLibreGL.RasterSource id="rv-raster" tileUrlTemplates={[MAP_TILES[mapStyle].tileUrl]} tileSize={256}><MapLibreGL.RasterLayer id="rv-layer" sourceID="rv-raster" style={{rasterSaturation:mapStyle==='dark'?-1:0,rasterBrightnessMax:mapStyle==='dark'?.45:1}}/></MapLibreGL.RasterSource>}
         <MapLibreGL.Camera ref={cameraRef} defaultSettings={{centerCoordinate:location?[location[1],location[0]]:[-98,39],zoomLevel:location?10:3}}/>
         {location&&<MapLibreGL.PointAnnotation id="rv-user" coordinate={[location[1],location[0]]}><View style={styles.userDot}/></MapLibreGL.PointAnnotation>}
         {mappable.map(place=>{const point=rvPlacePoint(place)!;return <MapLibreGL.PointAnnotation key={place.id} id={place.id} coordinate={[point[1],point[0]]} onSelected={()=>setSelectedId(place.id)}><View style={[styles.marker,selectedId===place.id&&styles.markerSelected]}><Ionicons name="location" size={18} color="#fff"/></View></MapLibreGL.PointAnnotation>;})}

@@ -23,9 +23,9 @@ import {
   Modal,
   StyleSheet,
   FlatList,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { KeyboardAvoidingView } from './KeyboardSpace';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ContentType,
@@ -765,7 +765,7 @@ export const CategorySelector: React.FC<CategorySelectorProps> = ({
         onRequestClose={closeModal}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
           style={styles.modalOverlay}
         >
           <TouchableOpacity

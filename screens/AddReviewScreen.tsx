@@ -1,7 +1,9 @@
+import { useBackKey } from '../hooks/useBackKey';
 import { announceReviewSaved } from '../lib/reviewUpdates';
 import { reviewChoiceCount, reviewSteps } from '../lib/reviewComposer';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, ScrollView, Pressable, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { View, Text, TextInput, ScrollView, Pressable, Alert, ActivityIndicator,Platform, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView } from '../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +35,7 @@ function AddReviewScreen() {
   const words = Object.values(signals).flat(), steps = reviewSteps(words, subject);
   const current = steps[Math.min(step, steps.length - 1)], last = current === 'note', ready = !loading && !loadError;
   const go = (next: number) => { setStep(next); scroller.current?.scrollTo({ y: 0, animated: false }); };
+  useBackKey(step > 0 && !success ? () => { if (!saving) go(step - 1); } : undefined);
   const load = useCallback(async () => {
     const request = ++generation.current;
     busy.current = false; setSaving(false); setLoading(true); setLoadError(''); setError(''); setStep(0); setSelected({}); setNote(''); setEditing(false); setPrevious(null); setDate(todayVisitDate()); setSuccess(false); allowLeave.current = false;
@@ -79,7 +82,7 @@ function AddReviewScreen() {
   const text = { color: theme.text }, muted = { color: theme.textSecondary }, field = [styles.input, text, { backgroundColor: theme.surface, borderColor: theme.border }];
   const action = (label: string, onPress: () => void, disabled = false) => <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.primary, { backgroundColor: theme.primary, opacity: disabled ? .45 : 1 }]}><Text style={styles.primaryText}>{copy(label)}</Text></Pressable>;
   return <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <View style={[styles.header, { borderColor: theme.border }]}><View style={{ flex: 1 }}><Text accessibilityRole="header" style={[styles.title, text]}>{copy(success ? 'Experience shared' : 'What stood out?')}</Text><Text style={[styles.subtitle, muted]}>{name}</Text></View>{!!user && !success && ready && <Text style={muted}>{step + 1} / {steps.length}</Text>}<Pressable accessibilityRole="button" accessibilityLabel={copy('Close')} disabled={saving} onPress={() => navigation.goBack()} style={[styles.close, { backgroundColor: theme.surface }]}><Ionicons name="close" size={23} color={theme.text}/></Pressable></View>
       {!user ? <View style={styles.body}><Text style={[styles.help, muted]}>{copy('Sign in to share your experience.')}</Text>{action('Sign in', () => navigation.navigate('Login'))}</View> : success ? <View style={[styles.body, { alignItems: 'center', gap: 18 }]}><Ionicons name="checkmark-circle-outline" size={54} color={theme.primary}/><Text style={[styles.heading, text]}>{copy('Thank you for sharing your experience.')}</Text><Text style={[styles.help, muted]}>{copy('Your words help someone choose their next place.')}</Text>{action('Done', () => navigation.goBack())}</View> : <>
         <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>

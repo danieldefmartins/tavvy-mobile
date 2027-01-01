@@ -5,15 +5,15 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  SafeAreaView,
-  StatusBar,
+    StatusBar,
   TextInput,
   Image,
-  KeyboardAvoidingView,
   Platform,
   ActionSheetIOS,
   Alert,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../components/KeyboardSpace';
+import { SafeAreaView } from '../../components/AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
@@ -174,7 +174,7 @@ export default function ECardOnboardingProfileScreen({ navigation, route }: Prop
       
       <KeyboardAvoidingView 
         style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
       >
         {/* Header */}
         <View style={styles.header}>

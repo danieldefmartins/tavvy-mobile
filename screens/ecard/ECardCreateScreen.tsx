@@ -24,11 +24,9 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  SafeAreaView,
-  StatusBar,
+    StatusBar,
   TextInput,
   Image,
-  KeyboardAvoidingView,
   Platform,
   ActionSheetIOS,
   Alert,
@@ -37,6 +35,8 @@ import {
   Modal,
   Switch,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../components/KeyboardSpace';
+import { SafeAreaView } from '../../components/AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
@@ -678,7 +678,7 @@ export default function ECardCreateScreen({ navigation, route }: Props) {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {/* ── Header ── */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>

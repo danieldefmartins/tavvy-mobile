@@ -1,4 +1,5 @@
 /** A pro's home: customer requests first, then the few things a pro comes here to change. Same as the website. */
+import { PAID_PLANS_VISIBLE } from '../lib/iapConfig';
 import React, { useCallback, useState } from 'react';
 import { Image, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -53,6 +54,6 @@ export default function ProsDashboardScreen() {
       </View>; })}
     <Heading>{copy('Your business')}</Heading><Row text={copy('Edit your business')} onPress={() => navigation.navigate('ProsManageProfile')} /><Row text={copy('Messages')} onPress={() => navigation.navigate('ProsMessages', {})} /><Row text={copy('Get help')} onPress={() => void Linking.openURL('mailto:support@tavvy.com').catch(() => setProblem('Write to support@tavvy.com'))} />
     <Heading>{copy('Work hours')}</Heading><Chips><Chip text={copy('Time clock')} onPress={() => navigation.navigate('TimeClock')} /><Chip text={copy('My hours')} onPress={() => navigation.navigate('MyTimesheet')} /></Chips>
-    <Heading>{copy('Your plan')}</Heading>{active || status === 'past_due' ? <View style={{ backgroundColor: c.panel, borderRadius: 18, padding: 18, flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[text, { fontSize: 17 }]}>{copy(status === 'active' ? 'Active' : status === 'trialing' ? 'Trial' : 'Payment due')}</Text>{!!provider.subscription_expires_at && <Text style={muted}>{date(provider.subscription_expires_at)}</Text>}</View> : <Row text={copy('See the Pro plan')} onPress={() => navigation.navigate('ProsPaywall')} />}
+    {(PAID_PLANS_VISIBLE || active || status === 'past_due') && <Heading>{copy('Your plan')}</Heading>}{active || status === 'past_due' ? <View style={{ backgroundColor: c.panel, borderRadius: 18, padding: 18, flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[text, { fontSize: 17 }]}>{copy(status === 'active' ? 'Active' : status === 'trialing' ? 'Trial' : 'Payment due')}</Text>{!!provider.subscription_expires_at && <Text style={muted}>{date(provider.subscription_expires_at)}</Text>}</View> : PAID_PLANS_VISIBLE && <Row text={copy('See the Pro plan')} onPress={() => navigation.navigate('ProsPaywall')} />}
   </StepScreen>;
 }

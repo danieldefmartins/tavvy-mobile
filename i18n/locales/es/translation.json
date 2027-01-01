@@ -3317,7 +3317,11 @@
     "night587": "{{price}} al año",
     "nightb1": "Todas las navieras",
     "nightb2": "Cielo despejado",
-    "nightb3": "Muy picante"
+    "nightb3": "Muy picante",
+    "androidPro1": "Pro todavía no está en la app de Android",
+    "androidPro2": "Tu tarjeta gratuita funciona por completo. Si ya tienes Pro, inicia sesión y también estará activo aquí.",
+    "androidPro3": "Volver a mi tarjeta",
+    "androidPro4": "Comprobar mi plan"
   },
   "iap": {
     "planChangeScheduled": "Cambio de plan programado",

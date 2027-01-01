@@ -10,6 +10,7 @@
  * - Suggest Changes functionality
  */
 
+import { streetMapProps, TILES_IN_STYLE } from '../lib/streetMap';
 import CruiseUniverse from '../components/cruises/CruiseUniverse';
 import ContentSafetyActions,{CONTENT_SAFETY_CHANGED} from '../components/ContentSafetyActions';
 import {DeviceEventEmitter} from 'react-native';
@@ -602,10 +603,10 @@ export default function UniverseLandingScreen() {
     const latitudes = points.map(p => p.latitude!);
     const longitudes = points.map(p => p.longitude!);
     return <View style={styles.mapTabContainer}>
-      <MapLibreGL.MapView style={styles.fullMap} mapStyle={{ version: 8, sources: {}, layers: [] }} attributionEnabled>
-        <MapLibreGL.RasterSource id="universe-tiles" tileUrlTemplates={['https://tile.openstreetmap.org/{z}/{x}/{y}.png']} tileSize={256} attribution="© OpenStreetMap contributors">
+      <MapLibreGL.MapView style={styles.fullMap} mapStyle={{ version: 8, sources: {}, layers: [] }} {...streetMapProps('https://tile.openstreetmap.org/{z}/{x}/{y}.png')} attributionEnabled>
+        {!TILES_IN_STYLE && <MapLibreGL.RasterSource id="universe-tiles" tileUrlTemplates={['https://tile.openstreetmap.org/{z}/{x}/{y}.png']} tileSize={256} attribution="© OpenStreetMap contributors">
           <MapLibreGL.RasterLayer id="universe-layer" sourceID="universe-tiles" />
-        </MapLibreGL.RasterSource>
+        </MapLibreGL.RasterSource>}
         <MapLibreGL.Camera maxZoomLevel={18} defaultSettings={points.length === 1 ? { centerCoordinate: [longitudes[0], latitudes[0]], zoomLevel: 15 } : { bounds: { ne: [Math.max(...longitudes), Math.max(...latitudes)], sw: [Math.min(...longitudes), Math.min(...latitudes)], paddingTop: 40, paddingBottom: 40, paddingLeft: 40, paddingRight: 40 } }} />
         {points.map(point => <MapLibreGL.PointAnnotation key={point.id} id={point.id} coordinate={[point.longitude!, point.latitude!]} onSelected={() => { if (point.id !== universe!.id) handlePlacePress(point as Place); }}>
           <View style={{ backgroundColor: c.accent, borderRadius: 14, borderWidth: 2, borderColor: '#fff', padding: 6 }}><Ionicons name="location" color="#fff" size={18} /></View>

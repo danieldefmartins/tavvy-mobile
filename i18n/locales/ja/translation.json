@@ -3282,7 +3282,11 @@
     "night587": "年{{price}}",
     "nightb1": "すべてのクルーズ会社",
     "nightb2": "快晴",
-    "nightb3": "とても辛い"
+    "nightb3": "とても辛い",
+    "androidPro1": "ProはまだAndroidアプリにありません",
+    "androidPro2": "無料カードはすべてご利用いただけます。すでにProをお持ちの場合は、ログインするとここでも有効になります。",
+    "androidPro3": "自分のカードに戻る",
+    "androidPro4": "プランを確認"
   },
   "timeclock": {
     "title": "タイムクロック",

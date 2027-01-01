@@ -67,7 +67,7 @@ export default function QuickFindResultsScreen() {
     try {
       const { status } = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
       if (status !== 'granted') { if (ask) setRefused(true); return; }
-      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const { coords } = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false, accuracy: Location.Accuracy.Balanced });
       setWhere({ coordinates: { latitude: coords.latitude, longitude: coords.longitude } });
     } catch { setRefused(true); } finally { setAsking(false); }
   };

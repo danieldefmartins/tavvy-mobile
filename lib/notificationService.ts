@@ -5,8 +5,12 @@
 
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { supabase } from './supabaseClient';
+
+/** Expo identifies the app by this id (app.json extra.eas.projectId), not by its name. */
+const EXPO_PROJECT_ID: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
 
 // Configure notification handler
 Notifications.setNotificationHandler({
@@ -50,28 +54,7 @@ export async function registerForPushNotifications(): Promise<string | null> {
       return null;
     }
 
-    // Check existing permissions
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
-
-    // Request permission if not already granted
-    if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-
-    if (finalStatus !== 'granted') {
-      console.log('Push notification permission denied');
-      return null;
-    }
-
-    // Get the Expo push token
-    const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId: process.env.EXPO_PROJECT_ID || 'tavvy-mobile',
-    });
-    const token = tokenData.data;
-
-    // Configure Android channel
+    // Android 13+ only shows its permission question once a channel exists, so channels come first.
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'Default',
@@ -94,6 +77,25 @@ export async function registerForPushNotifications(): Promise<string | null> {
         importance: Notifications.AndroidImportance.DEFAULT,
       });
     }
+
+    // Check existing permissions
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+
+    // Request permission if not already granted
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+
+    if (finalStatus !== 'granted') {
+      console.log('Push notification permission denied');
+      return null;
+    }
+
+    // Get the Expo push token
+    const tokenData = await Notifications.getExpoPushTokenAsync({ projectId: EXPO_PROJECT_ID });
+    const token = tokenData.data;
 
     // Save token to database
     await savePushToken(token);
@@ -137,7 +139,7 @@ export async function removePushToken(): Promise<void> {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    const tokenData = await Notifications.getExpoPushTokenAsync();
+    const tokenData = await Notifications.getExpoPushTokenAsync({ projectId: EXPO_PROJECT_ID });
     
     await supabase
       .from('user_push_tokens')

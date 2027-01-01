@@ -1,5 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, } from 'react-native';
+import { SafeAreaView } from './AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 
 interface Props {

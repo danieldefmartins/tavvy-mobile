@@ -3282,7 +3282,11 @@
     "night587": "{{price}} par an",
     "nightb1": "Toutes les compagnies",
     "nightb2": "Ciel dégagé",
-    "nightb3": "Très épicé"
+    "nightb3": "Très épicé",
+    "androidPro1": "Pro n’est pas encore dans l’app Android",
+    "androidPro2": "Votre carte gratuite fonctionne entièrement. Si vous avez déjà Pro, connectez-vous et il sera actif ici aussi.",
+    "androidPro3": "Retour à ma carte",
+    "androidPro4": "Vérifier mon forfait"
   },
   "timeclock": {
     "title": "Pointeuse",

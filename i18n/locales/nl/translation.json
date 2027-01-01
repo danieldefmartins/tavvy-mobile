@@ -3282,7 +3282,11 @@
     "night587": "{{price}} per jaar",
     "nightb1": "Alle rederijen",
     "nightb2": "Heldere lucht",
-    "nightb3": "Heel pittig"
+    "nightb3": "Heel pittig",
+    "androidPro1": "Pro zit nog niet in de Android-app",
+    "androidPro2": "Je gratis kaart werkt volledig. Heb je al Pro? Log in en het is hier ook actief.",
+    "androidPro3": "Terug naar mijn kaart",
+    "androidPro4": "Mijn abonnement controleren"
   },
   "timeclock": {
     "title": "Prikklok",

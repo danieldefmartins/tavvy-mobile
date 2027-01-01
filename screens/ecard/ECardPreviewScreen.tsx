@@ -9,8 +9,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  SafeAreaView,
-  Image,
+    Image,
   Dimensions,
   Share,
   Linking,
@@ -20,6 +19,7 @@ import {
   FlatList,
   TextInput,
 } from 'react-native';
+import { SafeAreaView } from '../../components/AppSafeAreaView';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';

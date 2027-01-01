@@ -87,7 +87,7 @@ export default function UniversalAddScreenV3() {
   };
   const locate = async () => {
     setProblem(''); setLocating(true);
-    try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error('denied'); const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), address = await addressAt(coords.latitude, coords.longitude); setLocating(false); void pickAddress(address); }
+    try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error('denied'); const { coords } = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false, accuracy: Location.Accuracy.Balanced }), address = await addressAt(coords.latitude, coords.longitude); setLocating(false); void pickAddress(address); }
     catch { setLocating(false); setProblem('We could not find where you are. Type the address instead.'); }
   };
   const signIn = () => navigation.navigate('Login', { returnTo: route.name, returnParams: { ...(route.params || {}), continue: true } });

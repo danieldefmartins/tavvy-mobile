@@ -3,17 +3,18 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
-  ScrollView,
+    ScrollView,
   TouchableOpacity,
   Image,
   Alert,
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from '../components/AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
+import { requestPhotoAccess } from '../lib/photoAccess';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabaseClient';
@@ -120,7 +121,7 @@ export default function VerificationUploadScreen({ navigation }: { navigation: a
 
   const pickImage = async (type: 'license' | 'insurance' | 'bonding' | 'additional') => {
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const { status } = await requestPhotoAccess();
       if (status !== 'granted') {
         Alert.alert('Permission Required', 'Please grant camera roll permissions to upload images.');
         return;
@@ -169,8 +170,9 @@ export default function VerificationUploadScreen({ navigation }: { navigation: a
         { text: 'Take Photo', onPress: () => takePhoto(type) },
         { text: 'Choose from Gallery', onPress: () => pickImage(type) },
         { text: 'Choose PDF', onPress: () => pickDocument(type) },
-        { text: 'Cancel', style: 'cancel' },
-      ]
+        ...(Platform.OS === 'ios' ? [{ text: 'Cancel', style: 'cancel' as const }] : []),
+      ],
+      { cancelable: true }
     );
   };
 

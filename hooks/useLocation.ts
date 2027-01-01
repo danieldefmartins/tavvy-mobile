@@ -154,6 +154,7 @@ export function useLocation(): UseLocationResult {
       
       // Get current position
       const position = await Location.getCurrentPositionAsync({
+        mayShowUserSettingsDialog: false,
         accuracy: Location.Accuracy.High,
       });
       

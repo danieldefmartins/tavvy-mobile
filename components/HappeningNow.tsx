@@ -58,7 +58,7 @@ export const HappeningNow: React.FC<HappeningNowProps> = ({
           return;
         }
         
-        const location = await Location.getCurrentPositionAsync({});
+        const location = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false });
         setUserLocation({
           lat: location.coords.latitude,
           lng: location.coords.longitude,

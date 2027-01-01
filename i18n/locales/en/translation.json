@@ -3317,7 +3317,11 @@
     "night587": "{{price}} a year",
     "nightb1": "All cruise lines",
     "nightb2": "Clear sky",
-    "nightb3": "Very spicy"
+    "nightb3": "Very spicy",
+    "androidPro1": "Pro is not in the Android app yet",
+    "androidPro2": "Your free card works in full. If you already have Pro, sign in and it is active here too.",
+    "androidPro3": "Back to my card",
+    "androidPro4": "Check my plan"
   },
   "iap": {
     "planChangeScheduled": "Plan change scheduled",

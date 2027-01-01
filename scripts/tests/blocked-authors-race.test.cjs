@@ -9,6 +9,7 @@ function harness(){
  new Function('require','exports',code)(name=>{
   if(name==='react')return hooks;if(name==='react/jsx-runtime')return{jsx,jsxs:jsx,Fragment:'Fragment'};
   if(name==='react-native')return Object.fromEntries(['View','Text','TouchableOpacity','Modal','SafeAreaView','ScrollView'].map(x=>[x,x]));
+  if(name.includes('AppSafeAreaView'))return{SafeAreaView:'SafeAreaView',WINDOW:['top','bottom']};
   if(name.includes('AuthContext'))return{useAuth:()=>({user})};if(name.includes('ThemeContext'))return{useThemeContext:()=>({theme:{text:'#111',textSecondary:'#555',border:'#ddd',background:'#fff'}})};
   if(name.includes('useReleaseCopy'))return{useReleaseCopy:()=>s=>s};if(name.includes('ContentSafetyActions'))return{notifyContentSafetyChanged:()=>notified++};
   if(name.includes('contentSafety'))return{CONTENT_BLOCK_SCOPE:'Personal scope',listBlockedAuthors:()=>{const d=deferred();reads.push(d);return d.promise;},unblockAuthor:(...args)=>{const d=deferred();writes.push({...d,args});return d.promise;}};throw Error(name);

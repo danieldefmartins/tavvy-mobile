@@ -27,9 +27,9 @@ import {
   Modal,
   Dimensions,
   Alert,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -475,7 +475,7 @@ export default function OrderScreen() {
   // ─── QR Scanner Modal ───────────────────────────────────────────────────────
 
   const renderQrScanner = () => (
-    <Modal visible={showQrScan} animationType="slide" presentationStyle="fullScreen">
+    <Modal visible={showQrScan} onRequestClose={() => setShowQrScan(false)} animationType="slide" presentationStyle="fullScreen">
       <View style={styles.qrContainer}>
         <SafeAreaView style={styles.qrSafeArea}>
           <View style={styles.qrHeader}>
@@ -514,9 +514,9 @@ export default function OrderScreen() {
   // ─── Cart Bottom Sheet ──────────────────────────────────────────────────────
 
   const renderCart = () => (
-    <Modal visible={cartOpen} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={cartOpen} onRequestClose={() => setCartOpen(false)} animationType="slide" presentationStyle="pageSheet">
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
         style={styles.cartContainer}
       >
         <SafeAreaView style={styles.cartSafeArea}>

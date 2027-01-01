@@ -4,6 +4,7 @@
  * Path: screens/MyCardsScreen.tsx
  */
 
+import { PAID_PLANS_VISIBLE } from '../lib/iapConfig';
 import React, { useState, useCallback } from 'react';
 import {
   View,
@@ -91,7 +92,7 @@ export default function MyCardsScreen() {
 
   const handleCreateCard = () => {
     if (cards.length >= maxCards) {
-      if (!isPro) {
+      if (!isPro && PAID_PLANS_VISIBLE) {
         Alert.alert(
           'Upgrade to Pro',
           'Free users can only have 1 card. Upgrade to Pro to create up to 5 cards!',
@@ -171,7 +172,7 @@ export default function MyCardsScreen() {
 
     // Check card limit before duplicating
     if (cards.length >= maxCards) {
-      if (!isPro) {
+      if (!isPro && PAID_PLANS_VISIBLE) {
         Alert.alert(
           'Upgrade to Pro',
           'Free users can only have 1 card. Upgrade to Pro to create up to 5 cards!',
@@ -498,7 +499,7 @@ export default function MyCardsScreen() {
             )}
 
             {/* Upgrade Prompt */}
-            {!isPro && cards.length >= maxCards && (
+            {PAID_PLANS_VISIBLE && !isPro && cards.length >= maxCards && (
               <TouchableOpacity 
                 style={styles.upgradePrompt}
                 onPress={() => navigation.navigate('ECardPremiumUpsell')}

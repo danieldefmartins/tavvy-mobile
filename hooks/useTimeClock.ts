@@ -61,7 +61,7 @@ export function useTimeClock() {
   const getLocation = useCallback(async (): Promise<{ lat: number; lng: number } | null> => {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== 'granted') return null;
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    const pos = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false, accuracy: Location.Accuracy.High });
     return { lat: pos.coords.latitude, lng: pos.coords.longitude };
   }, []);
 

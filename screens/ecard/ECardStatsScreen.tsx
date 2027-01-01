@@ -1,6 +1,7 @@
 /** Visits and messages for one card. */
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator,Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView } from '../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -44,7 +45,7 @@ export default function ECardStatsScreen() {
     </View>
     {state === 'loading' ? <ActivityIndicator accessibilityLabel={copy('Loading…')} style={styles.plain} size="large" color={c.accent} />
       : state !== 'ready' || !card ? <View style={styles.plain}><Text accessibilityRole="alert" style={[styles.plainText, { color: c.muted }]}>{copy(state === 'missing' ? 'This card is not in your account.' : 'Your card could not load. Check your connection and try again.')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => { if (state === 'missing') back(); else { setState('loading'); void load(); } }} style={[styles.main, { backgroundColor: c.accent }]}><Text style={styles.mainText}>{copy(state === 'missing' ? 'My eCards' : 'Try again')}</Text></TouchableOpacity></View>
-      : <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      : <KeyboardAvoidingView style={styles.root} behavior="padding"><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={[styles.numbers, { backgroundColor: c.panel }]}>
           <Text style={[styles.hero, { color: c.text }]}>{number(visits)}</Text><Text style={[styles.heroLabel, { color: c.text }]}>{copy(visits === 1 ? 'visit to your card' : 'visits to your card')}</Text>
           {!!card.tap_count && <Text style={[styles.also, { color: c.muted }]}>{number(card.tap_count)} {copy(card.tap_count === 1 ? 'endorsement' : 'endorsements')}</Text>}

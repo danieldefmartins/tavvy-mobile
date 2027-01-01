@@ -21,7 +21,7 @@ export default function HappeningNowScreen() {
   const [area, setArea] = useState<Area | null>(null), [asking, setAsking] = useState(false), [ready, setReady] = useState(false), [text, setText] = useState(''), [towns, setTowns] = useState<FoundAddress[]>([]), [refused, setRefused] = useState(false), [locating, setLocating] = useState(false);
   const [time, setTime] = useState<When>('week'), [kind, setKind] = useState(''), [events, setEvents] = useState<TavvyEvent[]>([]), [loading, setLoading] = useState(false), [failed, setFailed] = useState(false), [retry, setRetry] = useState(0);
   const choose = (next: Area) => { setArea(next); setAsking(false); setText(''); setTowns([]); setRefused(false); void AsyncStorage.setItem(AREA, JSON.stringify(next)).catch(() => {}); };
-  const here = async () => { const { coords } = await Location.getCurrentPositionAsync({}); choose({ lat: coords.latitude, lng: coords.longitude, name: '' }); };
+  const here = async () => { const { coords } = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false }); choose({ lat: coords.latitude, lng: coords.longitude, name: '' }); };
   const locate = async () => { setLocating(true); try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') setRefused(true); else await here(); } catch { setRefused(true); } finally { setLocating(false); } };
   useEffect(() => { (async () => {
     const saved = await AsyncStorage.getItem(AREA).then(raw => raw && JSON.parse(raw)).catch(() => null);

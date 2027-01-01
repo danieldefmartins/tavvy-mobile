@@ -4,6 +4,7 @@
  * Path: screens/CardSettingsScreen.tsx
  */
 
+import { PAID_PLANS_VISIBLE } from '../lib/iapConfig';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -343,7 +344,7 @@ export default function CardSettingsScreen() {
                 </Text>
               </View>
             </>
-          ) : (
+          ) : !PAID_PLANS_VISIBLE ? null : (
             <TouchableOpacity 
               style={styles.upgradeBox}
               onPress={() => navigation.navigate('ECardPremiumUpsell')}

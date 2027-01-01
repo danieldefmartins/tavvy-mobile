@@ -24,6 +24,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { requestPhotoAccess } from '../../../lib/photoAccess';
 
 interface Testimonial {
   id: string;
@@ -144,7 +145,7 @@ const TestimonialsBlockEditor: React.FC<TestimonialsBlockEditorProps> = ({
 
   const pickCustomerPhoto = async () => {
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const { status } = await requestPhotoAccess();
       if (status !== 'granted') {
         Alert.alert('Permission Required', 'Please allow access to your photo library.');
         return;

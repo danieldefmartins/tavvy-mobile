@@ -40,7 +40,7 @@ export default function FoodMenuScreen() {
   const nearby = async () => {
     setRefused(false); if (center) { setCenter(undefined); void search(false, { center: null }); return; }
     setLocating(true);
-    try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error(); const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), next = { latitude: coords.latitude, longitude: coords.longitude }; setCenter(next); setCity(''); void search(false, { center: next }); }
+    try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error(); const { coords } = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false, accuracy: Location.Accuracy.Balanced }), next = { latitude: coords.latitude, longitude: coords.longitude }; setCenter(next); setCity(''); void search(false, { center: next }); }
     catch { setRefused(true); } finally { setLocating(false); }
   };
   const restaurants = mode === 'restaurants', found = restaurants ? places.length : items.length, body = { color: c.muted, fontSize: 15, lineHeight: 21 } as const;

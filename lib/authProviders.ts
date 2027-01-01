@@ -13,6 +13,7 @@
  * "email only" until the first answer arrives or when the request fails.
  */
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 export interface EnabledAuthProviders {
   apple: boolean;
@@ -30,8 +31,8 @@ export function deriveProviders(external: Record<string, unknown> | null | undef
   const apple = external?.apple === true;
   const google = external?.google === true;
   // Guideline 4.8: a Google button without Apple is not allowed on iOS, so
-  // Google is only offered once Apple is configured as well.
-  return { apple, google: google && apple, resolved: true };
+  // Google is only offered once Apple is configured as well. Android has no such rule.
+  return { apple, google: google && (apple || Platform.OS === 'android'), resolved: true };
 }
 
 export async function fetchEnabledAuthProviders(): Promise<EnabledAuthProviders> {

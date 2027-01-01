@@ -15,6 +15,7 @@
  * File: i18n/index.ts
  */
 
+import { Platform } from 'react-native';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import * as Localization from 'expo-localization';
@@ -42,6 +43,7 @@ import zh from './locales/zh/translation.json';
 // Storage keys
 const LANGUAGE_STORAGE_KEY = '@tavvy_language_preference';
 const FIRST_LAUNCH_KEY = '@tavvy_language_initialized';
+const DEVICE_LANGUAGE_KEY = '@tavvy_device_language';
 
 // Supported languages configuration
 export const SUPPORTED_LANGUAGES = [
@@ -138,6 +140,13 @@ export const loadSavedLanguage = async (): Promise<void> => {
   try {
     const savedLanguage = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
     
+    // Android has its own language choice for each app. Whichever was changed last wins.
+    if (Platform.OS === 'android') {
+      const now = getDeviceLanguage(), before = await AsyncStorage.getItem(DEVICE_LANGUAGE_KEY);
+      if (now !== before) await AsyncStorage.setItem(DEVICE_LANGUAGE_KEY, now);
+      if (before && now !== before) { await changeLanguage(now); return; }
+    }
+
     if (savedLanguage && SUPPORTED_LANGUAGES.some(lang => lang.code === savedLanguage)) {
       // User has a saved preference (either manual or from previous auto-detect)
       await i18n.changeLanguage(savedLanguage);

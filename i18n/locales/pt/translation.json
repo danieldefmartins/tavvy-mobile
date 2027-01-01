@@ -3282,7 +3282,11 @@
     "night587": "{{price}} por ano",
     "nightb1": "Todas as companhias",
     "nightb2": "Céu limpo",
-    "nightb3": "Muito picante"
+    "nightb3": "Muito picante",
+    "androidPro1": "O Pro ainda não está no app para Android",
+    "androidPro2": "Seu cartão gratuito funciona por completo. Se você já tem o Pro, entre na sua conta e ele também estará ativo aqui.",
+    "androidPro3": "Voltar ao meu cartão",
+    "androidPro4": "Verificar meu plano"
   },
   "timeclock": {
     "title": "Registro de Ponto",

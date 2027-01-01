@@ -15,7 +15,7 @@ export default function AddressField({ onPick }: { onPick: (address: FoundAddres
   }, [text]);
   const locate = async () => {
     setProblem(false); setLocating(true);
-    try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error(); const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }); onPick(await addressAt(coords.latitude, coords.longitude)); }
+    try { if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') throw new Error(); const { coords } = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false, accuracy: Location.Accuracy.High }); onPick(await addressAt(coords.latitude, coords.longitude)); }
     catch { setProblem(true); } finally { setLocating(false); }
   };
   return <><View style={{ marginTop: -20, marginBottom: 14 }}><Main text={copy(locating ? 'Finding you…' : 'Use where I am now')} disabled={locating} onPress={() => void locate()} />

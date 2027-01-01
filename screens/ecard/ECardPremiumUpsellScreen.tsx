@@ -9,7 +9,7 @@ import { TEMPLATES } from '../../config/eCardTemplates';
 import { useAuth } from '../../contexts/AuthContext';
 import { useReleaseCopy } from '../../hooks/useReleaseCopy';
 import { fetchMyECardEntitlement } from '../../lib/ecardEntitlement';
-import { ECARD_PRO_ANNUAL, ECARD_PRO_MONTHLY, IAP_ENABLED } from '../../lib/iapConfig';
+import { ECARD_PRO_ANNUAL, ECARD_PRO_MONTHLY, IAP_ENABLED, PAID_PLANS_VISIBLE } from '../../lib/iapConfig';
 import { supabase } from '../../lib/supabaseClient';
 
 const EXTRAS = ['Pro designs', 'Photo galleries', 'Embedded videos', 'Contact forms', 'Professional credentials'];
@@ -56,7 +56,7 @@ export default function ECardPremiumUpsellScreen({ navigation }: any) {
   const money = (value: number) => new Intl.NumberFormat(i18n.language || 'en', { style: 'currency', currency: 'USD' }).format(value), signIn = () => navigation.navigate('Login', { returnTo: 'ECardPremiumUpsell' });
   const price = (id: 'yearly' | 'monthly') => ios ? applePrices[id === 'yearly' ? ECARD_PRO_ANNUAL : ECARD_PRO_MONTHLY] || '' : money(id === 'yearly' ? 39.99 : 4.99);
   const pay = async () => {
-    if (isLoading) return; if (!user) { signIn(); return; } setNote(''); setIsLoading(true);
+    if (isLoading || !PAID_PLANS_VISIBLE) return; if (!user) { signIn(); return; } setNote(''); setIsLoading(true);
     if (ios) {
       // Apple Guideline 3.1.1: on iPhone this has to go through StoreKit. The result arrives in subscribeToPurchaseResults above, which clears isLoading.
       const { purchaseIapSubscription, isUserCancelled } = await import('../../lib/iap');
@@ -71,10 +71,13 @@ export default function ECardPremiumUpsellScreen({ navigation }: any) {
     try {
       let trouble = ''; if (ios && IAP_ENABLED) { const { restorePurchases } = await import('../../lib/iap'), outcome = await restorePurchases(); if (outcome.failed > 0) trouble = outcome.messages[0] ?? 'Could not restore purchases. Please try again.'; }
       const pro = (await fetchMyECardEntitlement()).is_pro; if (pro) void refreshProfile();
-      setNote(trouble || (pro ? 'Pro is active' : ios && IAP_ENABLED ? 'No previous purchases were found for this Apple ID.' : 'No payment found yet. If you just paid, wait a moment and check again.'));
+      setNote(trouble || (pro ? 'Pro is active' : !PAID_PLANS_VISIBLE ? 'Plan not active' : ios && IAP_ENABLED ? 'No previous purchases were found for this Apple ID.' : 'No payment found yet. If you just paid, wait a moment and check again.'));
     } catch (error) { console.warn('[eCard Pro restore]', error); setNote('Could not restore purchases. Please try again.'); } finally { setChecking(false); }
   };
   const small = { color: c.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' as const }, page = (label: string, url: string) => <TouchableOpacity accessibilityRole="link" onPress={() => void Linking.openURL(url).catch(() => setNote('That link did not open. Please try again.'))} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.link, fontSize: 15, fontWeight: '600' }}>{copy(label)}</Text></TouchableOpacity>;
+  if (!PAID_PLANS_VISIBLE) return <StepScreen step={0} of={0} onClose={() => navigation.goBack()}><Title>{copy('Pro is not in the Android app yet')}</Title>
+    <Text style={{ color: c.text, fontSize: 17, lineHeight: 25, marginTop: -8 }}>{copy('Your free card works in full. If you already have Pro, sign in and it is active here too.')}</Text>
+    {!!note && <Note>{copy(note)}</Note>}<Main text={copy('Back to my card')} onPress={() => navigation.goBack()} /><Quiet text={copy(checking ? 'Loading…' : 'Check my plan')} onPress={() => void restore()} /></StepScreen>;
   return <StepScreen step={0} of={0} onClose={() => navigation.goBack()}><Title>{copy('Make your card stand out')}</Title><Text style={{ color: c.text, fontSize: 17, lineHeight: 25, marginTop: -8 }}>{copy('Every design and color, photo galleries, videos, contact forms and credentials.')}</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 20, paddingVertical: 20 }}>{PRO_DESIGNS.map(template => <Image key={template.id} accessible accessibilityLabel={copy(template.name)} source={{ uri: designPicture(template.id, template.colorSchemes[0].id) }} style={{ width: 142, height: 300, borderRadius: 24, borderWidth: 4, borderColor: '#17151c', backgroundColor: c.panel }} />)}</ScrollView>
     {EXTRAS.map(item => <View key={item} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><Ionicons name="checkmark" size={21} color={c.link} /><Text style={{ flex: 1, color: c.text, fontSize: 17, lineHeight: 23 }}>{copy(item)}</Text></View>)}

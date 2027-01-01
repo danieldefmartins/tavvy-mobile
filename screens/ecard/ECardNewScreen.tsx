@@ -1,3 +1,4 @@
+import { useBackKey } from '../../hooks/useBackKey';
 import FocusedStatusBar from '../../components/FocusedStatusBar';
 /** Three short steps: pick a look, say who it is for, say how to reach you. Saved as a private draft. */
 import React, { useEffect, useRef, useState } from 'react';
@@ -112,6 +113,7 @@ export default function ECardNewScreen() {
   };
   const close = () => { if (!creatingRef.current) navigation.goBack(); };
   const back = () => { if (creatingRef.current) return; if (step === 'template') navigation.goBack(); else go(step === 'reach' ? 'about' : 'template'); };
+  useBackKey(back);
   const number = step === 'reach' ? 3 : step === 'about' ? 2 : 1, blocked = !templateAvailable || !selectedAllowed || planLoading || !!planError;
 
   return <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]} edges={['top', 'bottom', 'left', 'right']}>

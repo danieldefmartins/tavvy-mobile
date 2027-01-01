@@ -12,9 +12,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
-  Image,
+    Image,
 } from 'react-native';
+import { SafeAreaView } from '../components/AppSafeAreaView';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';

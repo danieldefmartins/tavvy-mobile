@@ -1,5 +1,23 @@
 # Tavvy current engineering status
 
+## Android for a private Google Play test — January 1, 2027 (built, NOT uploaded)
+
+Branch `android-play-0101`, on top of 1.0.2 (34). Targets Android 16; all Android settings live in
+`app.json` and `plugins/withAndroidPlay.js` because `/android` is generated. Pages draw behind the system
+bars, so use `components/AppSafeAreaView` and `components/KeyboardSpace` instead of React Native's own.
+The back key follows the page through `hooks/useBackKey.ts`. Maps put the street pictures in the map style
+(`lib/streetMap.ts`), otherwise pins are hidden. Contacts are saved through the phone's own contact page,
+so the app asks for no contacts permission. Paid plans are hidden on Android (`PAID_PLANS_VISIBLE` in
+`lib/iapConfig.ts`) and no billing library is in the bundle: Google needs its own products, server check
+and a newer library first. Release signing reads `TAVVY_UPLOAD_*` variables; push needs
+`GOOGLE_SERVICES_JSON`. Neither is in the repository.
+
+Checks: TypeScript, suites with no new failures (five older ones fail on the base branch too), signed
+bundle installed and opened on an Android 16 emulator, screens walked in a read-only test build: light,
+dark, tablet, landscape, three-button bar, Portuguese, Arabic, offline. Not done: a real phone, push,
+Google sign-in, camera, real account creation, purchases. Open: final package name, web page for account
+deletion, link verification file, age check.
+
 ## Every screen rebuilt in one look — December 27, 2026 (built, NOT released)
 
 Home, map, search, Tools, cities, rides, Atlas, RV & Camping, cruises, food menus, business claims and

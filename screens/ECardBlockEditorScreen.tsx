@@ -16,8 +16,8 @@ import {
   StatusBar,
   Alert,
   Image,
-  KeyboardAvoidingView,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../components/KeyboardSpace';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -359,7 +359,7 @@ export default function ECardBlockEditorScreen() {
       {/* Form */}
       <KeyboardAvoidingView
         style={styles.formContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView
           style={styles.form}

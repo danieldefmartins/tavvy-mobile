@@ -20,11 +20,11 @@ import {
   Image,
   TouchableOpacity,
   Dimensions,
-  SafeAreaView,
-  StatusBar,
+    StatusBar,
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from '../components/AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { supabase } from '../lib/supabaseClient';

@@ -3282,7 +3282,11 @@
     "night587": "연 {{price}}",
     "nightb1": "모든 크루즈 회사",
     "nightb2": "맑음",
-    "nightb3": "매우 매운맛"
+    "nightb3": "매우 매운맛",
+    "androidPro1": "Android 앱에는 아직 Pro가 없습니다",
+    "androidPro2": "무료 카드는 그대로 모두 사용할 수 있습니다. 이미 Pro가 있다면 로그인하세요. 여기에서도 사용할 수 있습니다.",
+    "androidPro3": "내 카드로 돌아가기",
+    "androidPro4": "내 요금제 확인"
   },
   "timeclock": {
     "title": "출퇴근 기록",

@@ -1,3 +1,4 @@
+import { PAID_PLANS_VISIBLE } from '../../lib/iapConfig';
 import React, { useState } from 'react';
 import {
   View,
@@ -5,10 +6,10 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  SafeAreaView,
-  StatusBar,
+    StatusBar,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from '../../components/AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
@@ -277,7 +278,7 @@ export default function ECardThemesScreen({ navigation, route }: Props) {
         </View>
 
         {/* Unlock Pro Banner */}
-        <TouchableOpacity 
+        {PAID_PLANS_VISIBLE && <TouchableOpacity 
           style={styles.unlockBanner}
           onPress={() => navigation.navigate('ECardPremiumUpsell')}
           activeOpacity={0.9}
@@ -295,7 +296,7 @@ export default function ECardThemesScreen({ navigation, route }: Props) {
             </View>
             <Ionicons name="chevron-forward" size={24} color="#fff" />
           </LinearGradient>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </ScrollView>
     </SafeAreaView>
   );

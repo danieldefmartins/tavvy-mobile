@@ -3282,7 +3282,11 @@
     "night587": "{{price}} all'anno",
     "nightb1": "Tutte le compagnie",
     "nightb2": "Cielo sereno",
-    "nightb3": "Molto piccante"
+    "nightb3": "Molto piccante",
+    "androidPro1": "Pro non è ancora nell’app Android",
+    "androidPro2": "La tua card gratuita funziona al completo. Se hai già Pro, accedi e sarà attivo anche qui.",
+    "androidPro3": "Torna alla mia card",
+    "androidPro4": "Controlla il mio piano"
   },
   "timeclock": {
     "title": "Timbratura",

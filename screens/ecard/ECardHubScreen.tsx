@@ -1,4 +1,5 @@
 /** My eCards: every action is visible. Share, Edit, and a sheet with the rest. */
+import { PAID_PLANS_VISIBLE } from '../../lib/iapConfig';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -151,7 +152,7 @@ export default function ECardHubScreen() {
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${copy('More for')} ${name}`} onPress={() => setMenuCard(card)} style={[styles.dots, { backgroundColor: c.soft }]}>{duplicating === card.id ? <ActivityIndicator color={c.text} /> : <Ionicons name="ellipsis-horizontal" size={21} color={c.text} />}</TouchableOpacity>
             </View></View>; })}
         </>}
-        {state === 'ready' && !isPro && !planLoading && !planError && cards.length > 0 && <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('ECardPremiumUpsell')} style={styles.plans}><Text style={{ color: c.link, fontSize: 16, fontWeight: '600' }}>{copy('View Pro plan')}</Text></TouchableOpacity>}
+        {PAID_PLANS_VISIBLE && state === 'ready' && !isPro && !planLoading && !planError && cards.length > 0 && <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('ECardPremiumUpsell')} style={styles.plans}><Text style={{ color: c.link, fontSize: 16, fontWeight: '600' }}>{copy('View Pro plan')}</Text></TouchableOpacity>}
       </ScrollView>}
     {menuCard && <ECardSheet title={menuCard.full_name || copy('Untitled Card')} isDark={isDark} onClose={() => setMenuCard(null)}><View style={styles.menu}>{menu.map(([label, icon, action, danger]) => <TouchableOpacity key={label} accessibilityRole="button" onPress={() => { setMenuCard(null); setTimeout(action, 350); }} style={[styles.menuRow, { backgroundColor: c.soft }]}><Ionicons name={icon} size={22} color={danger ? c.bad : c.text} /><Text style={{ color: danger ? c.bad : c.text, fontSize: 17, fontWeight: '600' }}>{copy(label)}</Text></TouchableOpacity>)}</View></ECardSheet>}
     {shareCard && <ShareCardSheet card={shareCard} isDark={isDark} onClose={() => setShareCard(null)} publishing={publishing} onPublish={() => void publish(shareCard)} />}

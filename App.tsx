@@ -12,6 +12,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
+import { StatusBar as BaseStatusBar } from 'react-native';
+import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { AuthProvider } from './contexts/AuthContext';
@@ -518,6 +520,7 @@ function TabNavigator() {
   const copy = useReleaseCopy();
   const { theme, isDark } = useThemeContext();
   const { unreadCount } = useUnreadMessagesContext();
+  const { bottom } = useSafeAreaInsets();
   
   return (
     <Tab.Navigator
@@ -525,7 +528,7 @@ function TabNavigator() {
         headerShown: false,
         tabBarActiveTintColor: isDark ? '#FFFFFF' : '#111827',
         tabBarInactiveTintColor: theme.textSecondary,
-        tabBarStyle: tabBarStyle(isDark),
+        tabBarStyle: tabBarStyle(isDark, bottom),
         tabBarIcon: ({ focused, color, size }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'home';
 
@@ -659,6 +662,8 @@ function AppContent() {
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      {/* Pages that set their own clock colour hand it back to this one; Expo's bar is not in that list on Android. */}
+      <BaseStatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
       <NavigationContainer ref={navigationRef} theme={isDark ? TavvyDarkTheme : TavvyLightTheme}>
         <TabNavigator />
       </NavigationContainer>
@@ -678,6 +683,7 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: darkTheme.background }}>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ErrorBoundary>
         <NetworkProvider>
           <QueryClientProvider client={queryClient}>
@@ -695,6 +701,7 @@ export default function App() {
           </QueryClientProvider>
         </NetworkProvider>
       </ErrorBoundary>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

@@ -17,11 +17,11 @@ import {
   ScrollView,
   StyleSheet,
   Platform,
-  SafeAreaView,
-  ActivityIndicator,
+    ActivityIndicator,
   Modal,
   Share,
 } from 'react-native';
+import { SafeAreaView } from '../../AppSafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import Animated, {

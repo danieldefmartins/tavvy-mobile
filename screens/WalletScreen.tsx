@@ -1,8 +1,9 @@
 /** Cards you keep from pros, ready to call, text or add to your contacts. Same as the website. */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Linking, Text, TouchableOpacity, View, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Contacts from 'expo-contacts';
+import { openNewContact } from '../lib/androidContacts';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { UndoBar } from '../components/PlaceRow';
@@ -21,7 +22,7 @@ export default function WalletScreen() {
   useFocusEffect(useCallback(() => { if (loading) return; let live = true; readWallet(supabase, userId, AsyncStorage).then(rows => { if (live) { setCards(rows); setState('ready'); } }).catch(() => { if (live) setState('error'); }); return () => { live = false; }; }, [userId, loading, retry]));
   const change = async (card: WalletCard, keep: boolean) => { if (busy) return; setBusy(true); setNote(''); try { if (keep) await saveWalletCard(supabase, userId, card, AsyncStorage); else await removeWalletCard(supabase, userId, card.id, AsyncStorage); setCards(rows => keep ? [card, ...rows.filter(row => row.id !== card.id)] : rows.filter(row => row.id !== card.id)); setGone(keep ? null : card); } catch { setNote('That did not save. Check your internet and try again.'); } finally { setBusy(false); } };
   const go = (url: string) => void Linking.openURL(url).catch(() => setNote('We could not open that.'));
-  const contact = async (card: WalletCard) => { setNote(''); try { const { status } = await Contacts.requestPermissionsAsync(); if (status !== 'granted') { setNote('Allow contacts for Tavvy in your phone settings, then try again.'); return; } await Contacts.addContactAsync({ contactType: Contacts.ContactTypes.Company, name: card.companyName, company: card.companyName, jobTitle: card.category, phoneNumbers: card.phone ? [{ label: 'work', number: card.phone }] : [], emails: card.email ? [{ label: 'work', email: card.email }] : [] } as Contacts.Contact); setNote('Added to your contacts.'); } catch { setNote('That did not save. Check your internet and try again.'); } };
+  const contact = async (card: WalletCard) => { setNote(''); if (Platform.OS === 'android') { try { await openNewContact({ name: card.companyName, company: card.companyName, jobTitle: card.category, phone: card.phone, email: card.email }); } catch { setNote('We could not open that.'); } return; } try { const { status } = await Contacts.requestPermissionsAsync(); if (status !== 'granted') { setNote('Allow contacts for Tavvy in your phone settings, then try again.'); return; } await Contacts.addContactAsync({ contactType: Contacts.ContactTypes.Company, name: card.companyName, company: card.companyName, jobTitle: card.category, phoneNumbers: card.phone ? [{ label: 'work', number: card.phone }] : [], emails: card.email ? [{ label: 'work', email: card.email }] : [] } as Contacts.Contact); setNote('Added to your contacts.'); } catch { setNote('That did not save. Check your internet and try again.'); } };
   const shown = filterWallet(cards, text), act = (label: string, press: () => void) => <TouchableOpacity key={label} accessibilityRole="button" onPress={press} style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 17, backgroundColor: '#fff', justifyContent: 'center' }}><Text style={{ color: '#202124', fontSize: 16, fontWeight: '600' }}>{copy(label)}</Text></TouchableOpacity>;
   return <StepScreen step={0} of={0} onBack={() => navigation.goBack()}><Title>{copy(state === 'ready' && !cards.length && !gone ? 'Keep the cards of pros you like' : 'Wallet')}</Title>
     {state === 'loading' && <Hint>{copy('Loading…')}</Hint>}

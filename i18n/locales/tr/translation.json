@@ -3282,7 +3282,11 @@
     "night587": "Yılda {{price}}",
     "nightb1": "Tüm kruvaziyer şirketleri",
     "nightb2": "Açık hava",
-    "nightb3": "Çok acı"
+    "nightb3": "Çok acı",
+    "androidPro1": "Pro henüz Android uygulamasında yok",
+    "androidPro2": "Ücretsiz kartın tam olarak çalışır. Zaten Pro’n varsa giriş yap, burada da etkin olur.",
+    "androidPro3": "Kartıma dön",
+    "androidPro4": "Planımı kontrol et"
   },
   "timeclock": {
     "title": "Mesai Saati",

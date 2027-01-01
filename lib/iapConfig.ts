@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * In-App Purchase configuration for iOS (Apple Guideline 3.1.1: digital
  * content/subscriptions unlocked inside the app must go through StoreKit,
@@ -21,7 +23,15 @@
  * TestFlight verification build can exercise StoreKit without changing the
  * source that ships. Any other value, or no value, keeps purchases off.
  */
-export const IAP_ENABLED: boolean = process.env.EXPO_PUBLIC_IAP_ENABLED === 'true';
+export const IAP_ENABLED: boolean = process.env.EXPO_PUBLIC_IAP_ENABLED === 'true' && Platform.OS === 'ios';
+
+/**
+ * Google Play only allows its own billing for digital plans, and that side does
+ * not exist yet (no Play products, no server check of a Google purchase). Until
+ * it does, Android shows no price, no upgrade advert and no outside checkout.
+ * Somebody who already has Pro keeps every Pro feature after signing in.
+ */
+export const PAID_PLANS_VISIBLE: boolean = Platform.OS !== 'android';
 
 export type IapProductId =
   | 'com.360.tavvy.ecard.pro.monthly'

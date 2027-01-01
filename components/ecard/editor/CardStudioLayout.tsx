@@ -1,6 +1,8 @@
 /** The card itself is the editor: tap a part, change it below, and it saves on its own. */
 import React, { useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert,Linking, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView } from '../../KeyboardSpace';
+import { useBackKey } from '../../../hooks/useBackKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -57,6 +59,8 @@ export default function CardStudioLayout({ isDark, isPro, userId, onBack }: Prop
   const groups = GROUPS.map(item => ({ ...item, parts: item.parts.filter(([id]) => shown[id] !== false) }));
   const group = groups.find(item => item.parts.some(([id]) => id === part)) || groups[0];
   const show = (next: EditPart) => { setPart(shown[next] === false ? 'design' : next); setOpen(true); };
+
+  useBackKey(open && !wide ? () => setOpen(false) : undefined);
 
   /** Finish whatever is still being saved, then save anything newer. */
   const settle = async (): Promise<boolean> => {
@@ -147,7 +151,7 @@ export default function CardStudioLayout({ isDark, isPro, userId, onBack }: Prop
       <TouchableOpacity accessibilityRole="button" disabled={publishing} onPress={() => published ? setShare('share') : void publish()} style={[styles.primary, { backgroundColor: c.accent, opacity: publishing ? 0.6 : 1 }]}>{published && <Ionicons name="share-outline" size={19} color="#FFFFFF" />}<Text style={styles.primaryText}>{copy(publishing ? 'Publishing…' : published ? 'Share' : 'Publish')}</Text></TouchableOpacity>
     </View>
     {!!problem && <View accessibilityRole="alert" style={[styles.alert, { backgroundColor: c.panel }]}><Text style={[styles.alertText, { color: c.bad }]}>{copy(problem)}</Text><TouchableOpacity accessibilityRole="button" onPress={() => saveError ? void saveNow() : setActionError('')} style={styles.alertButton}><Text style={{ color: c.link, fontSize: 15, fontWeight: '700' }}>{copy(saveError ? 'Retry saving' : 'Dismiss')}</Text></TouchableOpacity></View>}
-    <KeyboardAvoidingView style={[styles.body, wide && styles.wideBody]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.body, wide && styles.wideBody]} behavior="padding">
       <View style={styles.preview}>
         <Text style={[styles.hint, { color: c.muted }]}>{copy('Tap any part of your card to change it.')}</Text>
         <View style={styles.card}><StudioPreview isDark={isDark} onEdit={show} /></View>

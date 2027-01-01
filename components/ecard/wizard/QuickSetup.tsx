@@ -1,6 +1,7 @@
 /** Two short screens. The parent owns the values, so changing the design never erases them. */
 import React from 'react';
-import { ActionSheetIOS, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TextInputProps, TouchableOpacity, View } from 'react-native';
+import { ActionSheetIOS, Alert, Image,Platform, ScrollView, StyleSheet, Text, TextInput, TextInputProps, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView } from '../../KeyboardSpace';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useReleaseCopy } from '../../../hooks/useReleaseCopy';
@@ -24,12 +25,12 @@ export default function QuickSetup({ step, value, onChange, onNext, onCreateCard
     } catch { Alert.alert(copy('Error'), copy('Failed to pick image. Please try again.')); }
   };
   const choosePhoto = () => {
-    if (Platform.OS !== 'ios') { void pick(false); return; }
+    if (Platform.OS !== 'ios') { Alert.alert(copy('Your photo'), undefined, [{ text: copy('Cancel'), style: 'cancel' }, { text: copy('Take Photo'), onPress: () => void pick(true) }, { text: copy('Choose from Library'), onPress: () => void pick(false) }], { cancelable: true }); return; }
     ActionSheetIOS.showActionSheetWithOptions({ options: [copy('Cancel'), copy('Take Photo'), copy('Choose from Library')], cancelButtonIndex: 0 }, index => { if (index) void pick(index === 1); });
   };
   const field = (key: 'name' | 'title' | 'phone' | 'email' | 'website', label: string, props: TextInputProps) => <View style={styles.field}><Text style={[styles.label, { color: c.text }]}>{copy(label)}</Text>
     <TextInput accessibilityLabel={copy(label)} value={value[key] || ''} onChangeText={text => onChange({ ...value, [key]: text })} placeholderTextColor={c.muted} style={[styles.input, { backgroundColor: c.panel, color: c.text }]} {...props} /></View>;
-  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={70}>
+  return <KeyboardAvoidingView style={styles.root} behavior="padding" keyboardVerticalOffset={70}>
     <ScrollView key={step} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       {step === 'about' ? <>
         <Text accessibilityRole="header" style={[styles.heading, { color: c.text }]}>{copy('Who is this card for?')}</Text>

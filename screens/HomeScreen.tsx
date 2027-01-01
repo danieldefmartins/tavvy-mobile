@@ -23,7 +23,9 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { streetMapProps, TILES_IN_STYLE } from '../lib/streetMap';
+import { useBackKey } from '../hooks/useBackKey';
 import MapLibreGL from '@maplibre/maplibre-react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -79,7 +81,7 @@ const DEBUG_PLACES = false;
 // This prevents the sheet from overlapping the fixed header elements
 /** Where the map opens when we do not know where the person is. */
 const START_POINT: [number, number] = [-97.7431, 30.2672];
-const BOTTOM_SHEET_TOP_INSET = Platform.OS === 'ios' ? 220 : 180;
+const BOTTOM_SHEET_TOP_INSET = Platform.OS === 'ios' ? 220 : 200;
 
 // Map Styles Configuration
 const MAP_STYLES = {
@@ -291,6 +293,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
   const { user, } = useAuth();
   
   // View mode: 'standard' (default) or 'map' (search/swipe triggered)
+  const insets = useSafeAreaInsets(), overlayTop = Platform.OS === 'ios' ? 60 : insets.top + 8;
   const [viewMode, setViewMode] = useState<'standard' | 'map'>("standard");
   
   // Data states - start with empty arrays, will be populated from database
@@ -640,9 +643,10 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
       if (openSettings) { const before = await Location.getForegroundPermissionsAsync(); if (before.status === 'denied' && !before.canAskAgain) { await Linking.openSettings(); return; } }
       const { status } = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
       if (status === 'granted') {
-        const location = await Location.getCurrentPositionAsync({});
+        const location = await Location.getCurrentPositionAsync({ mayShowUserSettingsDialog: false });
         const coords: [number, number] = [location.coords.longitude, location.coords.latitude];
         setUserLocation(coords);
+        setSearchError('');
         
         fetchPlaces(coords);
         loadWeatherData(coords);
@@ -1165,6 +1169,8 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
     setTargetLocation(null);
   };
 
+  useBackKey(viewMode === 'map' || showCategoryResults ? () => { if (showCategoryResults) closeCategoryResults(); if (viewMode === 'map') switchToStandardMode(); } : undefined);
+
   // `view: 'map'` opens the map directly (deep links and other screens).
   useEffect(() => { if (route?.params?.view === 'map') switchToMapMode(); }, [route?.params?.view]);
 
@@ -1476,6 +1482,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
         style={styles.fullMap}
         // @ts-ignore
         styleURL={MAP_STYLES[mapStyle].type === 'vector' ? (MAP_STYLES[mapStyle] as any).url : undefined}
+        {...(MAP_STYLES[mapStyle].type === 'raster' ? streetMapProps((MAP_STYLES[mapStyle] as any).tileUrl, mapStyle === 'dark' ? { 'raster-brightness-min': 0.9, 'raster-brightness-max': 0.08, 'raster-hue-rotate': 180, 'raster-saturation': -0.5 } : {}) : {})}
         logoEnabled={false}
         attributionEnabled={false}
         zoomEnabled={true}
@@ -1534,7 +1541,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
           </MapLibreGL.PointAnnotation>
         )}
 
-        {MAP_STYLES[mapStyle].type === 'raster' && (
+        {MAP_STYLES[mapStyle].type === 'raster' && !TILES_IN_STYLE && (
           <MapLibreGL.RasterSource
             key={mapStyle}
             id="raster-source"
@@ -1615,7 +1622,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
       </MapLibreGL.MapView>
 
       {/* Search Overlay - Transparent, just search bar and chips */}
-      <View style={styles.mapSearchOverlay}>
+      <View style={[styles.mapSearchOverlay, { top: overlayTop }]}>
         {/* Search Row - Back button + Search Bar */}
         <View style={styles.mapSearchRow}>
           {/* Back button */}
@@ -1774,7 +1781,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
       {showSearchThisArea && viewMode === 'map' && bottomSheetIndex === 0 && (
         <TouchableOpacity
           style={[
-            styles.searchThisAreaButton,
+            styles.searchThisAreaButton, { top: overlayTop + 128 },
             { backgroundColor: c.accent },
           ]}
           onPress={handleSearchThisArea} accessibilityLabel={copy('Search this area')} accessibilityRole="button"
@@ -1816,7 +1823,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
       </View>
 
       {/* Weather: real numbers for this area, or a plain message */}
-      <Modal visible={showWeatherPopup} transparent animationType="fade" onRequestClose={() => setShowWeatherPopup(false)}>
+      <Modal visible={showWeatherPopup} statusBarTranslucent navigationBarTranslucent transparent animationType="fade" onRequestClose={() => setShowWeatherPopup(false)}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowWeatherPopup(false)} accessibilityLabel={copy('Close')}>
           <View style={[styles.popupContainer, { backgroundColor: c.panel }]}>
             <Text style={[styles.popupTitle, { color: c.text }]}>{copy('Weather here')}</Text>
@@ -1834,7 +1841,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
       </Modal>
 
       {/* Which map to show */}
-      <Modal visible={showMapLayerPopup} transparent animationType="fade" onRequestClose={() => setShowMapLayerPopup(false)}>
+      <Modal visible={showMapLayerPopup} statusBarTranslucent navigationBarTranslucent transparent animationType="fade" onRequestClose={() => setShowMapLayerPopup(false)}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowMapLayerPopup(false)} accessibilityLabel={copy('Close')}>
           <View style={[styles.popupContainer, { backgroundColor: c.panel }]}>
             <Text style={[styles.popupTitle, { color: c.text }]}>{copy('Choose a map')}</Text>
@@ -1995,7 +2002,6 @@ const styles = StyleSheet.create({
   },
   mapSearchOverlay: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 60 : 20,
     left: 0,
     right: 0,
     paddingHorizontal: 16,
@@ -2134,7 +2140,6 @@ const styles = StyleSheet.create({
   // Search this Area Button
   searchThisAreaButton: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 188 : 148,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',

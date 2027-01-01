@@ -1,6 +1,7 @@
 /** Cruise ships: search by ship or cruise line, tap a line, or open the filters. Same as the website. */
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Image, Keyboard,Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView } from '../KeyboardSpace';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,7 +67,7 @@ export default function CruiseDirectory({ onBack }: { onBack: () => void }) {
       : <>{others.length > 0 && <View><Heading>{copy(picks.length ? 'More ships' : 'Ships')}</Heading>{others.map(renderShip)}</View>}
         {loading ? <Hint>{copy('Loading…')}</Hint> : !rows.length ? <><Note>{copy('No ship matches that. Take away a filter or try another name.')}</Note><Main text={copy('Show all ships')} onPress={() => change(EMPTY_CRUISE_FILTERS)} /></>
           : more && <Quiet text={copy('Show more')} onPress={() => setOffset(rows.length)} />}</>}
-    {open && <Modal transparent visible animationType="slide" onRequestClose={closeFilters} onShow={() => focus(filterTitle)}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[s.modal, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Close')} onPress={closeFilters} style={StyleSheet.absoluteFill} />
+    {open && <Modal transparent visible animationType="slide" onRequestClose={closeFilters} onShow={() => focus(filterTitle)}><KeyboardAvoidingView behavior="padding" style={[s.modal, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Close')} onPress={closeFilters} style={StyleSheet.absoluteFill} />
       <View accessibilityViewIsModal onAccessibilityEscape={closeFilters} style={[s.sheet, { backgroundColor: c.bg, paddingBottom: Math.max(insets.bottom, 16) }]}>
         <View style={s.top}><Text ref={filterTitle} accessible accessibilityRole="header" style={{ color: c.text, fontSize: 22, fontWeight: '700' }}>{copy('Filters')}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Close')} onPress={closeFilters} style={[s.close, { backgroundColor: c.panel }]}><Ionicons name="close" size={22} color={c.text} /></TouchableOpacity></View>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}>

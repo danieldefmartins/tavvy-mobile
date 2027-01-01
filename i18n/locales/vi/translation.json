@@ -3282,7 +3282,11 @@
     "night587": "{{price}} mỗi năm",
     "nightb1": "Tất cả hãng du thuyền",
     "nightb2": "Trời quang",
-    "nightb3": "Rất cay"
+    "nightb3": "Rất cay",
+    "androidPro1": "Pro chưa có trong ứng dụng Android",
+    "androidPro2": "Thẻ miễn phí của bạn hoạt động đầy đủ. Nếu đã có Pro, hãy đăng nhập và Pro cũng dùng được tại đây.",
+    "androidPro3": "Quay lại thẻ của tôi",
+    "androidPro4": "Kiểm tra gói của tôi"
   },
   "timeclock": {
     "title": "Chấm công",

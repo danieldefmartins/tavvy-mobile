@@ -3282,7 +3282,11 @@
     "night587": "每年 {{price}}",
     "nightb1": "所有邮轮公司",
     "nightb2": "晴朗",
-    "nightb3": "很辣"
+    "nightb3": "很辣",
+    "androidPro1": "Android 应用暂未提供 Pro",
+    "androidPro2": "您的免费名片可以完整使用。如果您已有 Pro，登录后在这里同样有效。",
+    "androidPro3": "返回我的名片",
+    "androidPro4": "查看我的方案"
   },
   "timeclock": {
     "title": "打卡",

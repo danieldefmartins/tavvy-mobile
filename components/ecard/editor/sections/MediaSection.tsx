@@ -21,6 +21,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
+import { requestPhotoAccess } from '../../../../lib/photoAccess';
 import * as FileSystem from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
 import { useEditor } from '../../../../lib/ecard/EditorContext';
@@ -128,7 +129,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
 
   const handleGalleryAdd = useCallback(async () => {
     if (!requirePro()) return;
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const { status } = await requestPhotoAccess();
     if (status !== 'granted') {
       Alert.alert(
         'Permission Required',
@@ -210,7 +211,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
 
   const handleVideoFileUpload = useCallback(async () => {
     if (!requirePro()) return;
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const { status } = await requestPhotoAccess();
     if (status !== 'granted') {
       Alert.alert(
         'Permission Required',
