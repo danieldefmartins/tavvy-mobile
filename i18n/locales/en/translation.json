@@ -1379,6 +1379,7 @@
     "notCrew": "You're not set up as a crew member yet."
   },
   "release": {
+    "safe16": "You need to be 13 or older to have a Tavvy account. You can look around without one.",
     "safe1": "Report this chat",
     "safe2": "Report this card",
     "safe3": "Scam or fake",

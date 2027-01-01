@@ -1344,6 +1344,7 @@
     "goBack": "Quay lại"
   },
   "release": {
+    "safe16": "Bạn cần từ 13 tuổi trở lên để có tài khoản Tavvy. Bạn vẫn có thể xem mà không cần tài khoản.",
     "safe1": "Báo cáo cuộc trò chuyện này",
     "safe2": "Báo cáo danh thiếp này",
     "safe3": "Lừa đảo hoặc giả mạo",

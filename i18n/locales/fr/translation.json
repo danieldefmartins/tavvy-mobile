@@ -1344,6 +1344,7 @@
     "goBack": "Retour"
   },
   "release": {
+    "safe16": "Il faut avoir 13 ans ou plus pour avoir un compte Tavvy. Vous pouvez explorer sans compte.",
     "safe1": "Signaler cette discussion",
     "safe2": "Signaler cette carte",
     "safe3": "Arnaque ou faux",

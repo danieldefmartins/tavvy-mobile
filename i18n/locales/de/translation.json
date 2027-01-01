@@ -1344,6 +1344,7 @@
     "goBack": "Zurück"
   },
   "release": {
+    "safe16": "Für ein Tavvy-Konto musst du mindestens 13 Jahre alt sein. Du kannst dich auch ohne Konto umsehen.",
     "safe1": "Diesen Chat melden",
     "safe2": "Diese Karte melden",
     "safe3": "Betrug oder Fälschung",

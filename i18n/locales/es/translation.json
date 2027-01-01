@@ -1379,6 +1379,7 @@
     "notCrew": "Aún no estás configurado como parte del equipo."
   },
   "release": {
+    "safe16": "Debes tener 13 años o más para tener una cuenta de Tavvy. Puedes explorar sin cuenta.",
     "safe1": "Denunciar este chat",
     "safe2": "Denunciar esta tarjeta",
     "safe3": "Estafa o falso",

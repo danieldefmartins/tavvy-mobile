@@ -1,5 +1,6 @@
 /** Explicit UI copy only. Never apply to user or place content. */
 export const RELEASE_COPY_KEYS: Record<string, string> = {
+  "You need to be 13 or older to have a Tavvy account. You can look around without one.": "safe16",
   "Report this chat": "safe1",
   "Report this card": "safe2",
   "Scam or fake": "safe3",

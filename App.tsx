@@ -36,6 +36,7 @@ import { preloadSignalCache } from './lib/reviews';
 import { loadAppSettings } from './lib/settingsPreferences';
 import { IAP_ENABLED } from './lib/iapConfig';
 import { navigationRef, useDevQaDeepLinks } from './lib/devQaNavigation';
+import { startAgeSignal } from './lib/agePhone';
 import { tabBarStyle } from './lib/tabBarStyle';
 
 // Screens
@@ -664,7 +665,7 @@ function AppContent() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {/* Pages that set their own clock colour hand it back to this one; Expo's bar is not in that list on Android. */}
       <BaseStatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
-      <NavigationContainer ref={navigationRef} theme={isDark ? TavvyDarkTheme : TavvyLightTheme}>
+      <NavigationContainer ref={navigationRef} onReady={() => startAgeSignal(() => navigationRef.getCurrentRoute()?.name === 'HomeMain')} theme={isDark ? TavvyDarkTheme : TavvyLightTheme}>
         <TabNavigator />
       </NavigationContainer>
     </>

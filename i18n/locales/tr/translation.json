@@ -1344,6 +1344,7 @@
     "goBack": "Geri dön"
   },
   "release": {
+    "safe16": "Tavvy hesabı için 13 yaşında veya daha büyük olmalısın. Hesap olmadan da gezebilirsin.",
     "safe1": "Bu sohbeti bildir",
     "safe2": "Bu kartı bildir",
     "safe3": "Dolandırıcılık veya sahte",

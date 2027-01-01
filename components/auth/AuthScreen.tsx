@@ -8,11 +8,13 @@ import { useThemeContext } from '../../contexts/ThemeContext';
 import { useReleaseCopy } from '../../hooks/useReleaseCopy';
 import { authProblem, MIN_PASSWORD } from '../../lib/authProblem';
 import { useEnabledAuthProviders } from '../../lib/authProviders';
+import { isTooYoungForAccount } from '../../lib/agePhone';
 import { supabase } from '../../lib/supabaseClient';
 
 export type AuthMode = 'signin' | 'signup' | 'forgot' | 'password';
 const TITLE: Record<AuthMode, string> = { signin: 'Welcome back', signup: 'Create your account', forgot: 'Forgot your password?', password: 'Choose a new password' };
 const BUTTON: Record<AuthMode, [string, string]> = { signin: ['Sign in', 'Signing in…'], signup: ['Create account', 'Creating your account…'], forgot: ['Email me a link', 'Sending…'], password: ['Save new password', 'Saving…'] };
+const TOO_YOUNG = 'You need to be 13 or older to have a Tavvy account. You can look around without one.';
 const CONFIRM = 'Open the link we emailed you first, then sign in.';
 
 export default function AuthScreen({ start, navigation, route }: { start: AuthMode; navigation: any; route: any }) {
@@ -32,6 +34,7 @@ export default function AuthScreen({ start, navigation, route }: { start: AuthMo
     void run(async () => {
       if (mode === 'signin') { await signIn(address, password); finish(); }
       else if (mode === 'signup') {
+        if (await isTooYoungForAccount()) { setProblem(TOO_YOUNG); return; }
         await signUp(address, password, name.trim());
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) setSent(true); else if (returnTo) navigation.replace(returnTo, returnParams); else if (context === 'restaurant') navigation.replace('ClaimBusiness'); else navigation.replace('WelcomeOnboarding');
@@ -40,7 +43,7 @@ export default function AuthScreen({ start, navigation, route }: { start: AuthMo
     });
   };
   const again = () => void run(async () => { if (mode === 'forgot') await resetPassword(address); else { const { error } = await supabase.auth.resend({ type: 'signup', email: address }); if (error) throw error; } setResent(true); });
-  const social = (open: () => Promise<boolean>) => void run(async () => { if (await open()) finish(); });
+  const social = (open: () => Promise<boolean>) => void run(async () => { if (await isTooYoungForAccount()) { setProblem(TOO_YOUNG); return; } if (await open()) finish(); });
   const provider = (icon: any, label: string, open: () => Promise<boolean>) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy(label)} disabled={busy} onPress={() => social(open)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 54, borderRadius: 18, backgroundColor: c.panel, marginBottom: 9, opacity: busy ? 0.5 : 1 }}><Ionicons name={icon} size={21} color={c.text} /><Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>{copy(label)}</Text></TouchableOpacity>;
   const back = () => mode === 'forgot' || (mode !== start && mode === 'signup') ? turn('signin') : leave();
   const alert = !!problem && <Note>{copy(problem)}</Note>;

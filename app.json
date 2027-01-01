@@ -60,6 +60,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.360.tavvy",
+      "entitlements": { "com.apple.developer.declared-age-range": true },
       "infoPlist": {
         "CFBundleLocalizations": ["en", "es", "pt", "fr", "de", "it", "nl", "ru", "ar", "tr", "hi", "id", "th", "vi", "ja", "ko", "zh"],
         "ITSAppUsesNonExemptEncryption": false,

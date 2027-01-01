@@ -1,5 +1,17 @@
 # Tavvy current engineering status
 
+## Age question from the store — January 1, 2027 (own commit, NOT released)
+
+`modules/age-signal` is the shared piece of our games as a local Expo module; `lib/ageSignal.ts` holds the rules,
+`lib/agePhone.ts` connects it. It asks Apple or Google whether a law requires the question, only on the home page
+with nothing over it, once. Tavvy never asks for an age itself. The group stays in memory, is never sent or logged.
+Before an account is made (also with Apple or Google) it is asked again; a clear "under 13" stops the account.
+Ages 13 to 17: nothing changes until the lawyer decides. Pretend answers exist only in debug builds.
+
+iPhone: the entitlement `com.apple.developer.declared-age-range` is in the project, so the NEXT iPhone build needs
+"Declared Age Range" switched on for the identifier and a new provisioning profile. Revert this commit to build without it.
+Checked: tests, Android emulator with pretend answers, Swift code against Apple's kit. Not built into an iPhone app yet.
+
 ## Reports in chats and cards, files in account deletion — January 1, 2027 (NOT deployed, NOT applied)
 
 `components/ContentSafetyActions` now also opens from a button of the screen's own (`trigger`) and is used in
