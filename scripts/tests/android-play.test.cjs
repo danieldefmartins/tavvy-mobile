@@ -20,7 +20,7 @@ test('Stripe and the Apple purchase library stay out of the Android app', () => 
 });
 test('the Android app ID is one setting', () => {
   const config = require(path.join(root, 'app.config.js')), before = { ...process.env }, current = app.android.package;
-  const named = require('node:child_process').execFileSync('git', ['grep', '-lF', '-e', current, '--', '.', ':!docs'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+  const named = require('node:child_process').execFileSync('git', ['grep', '-lF', '-e', current, '--', '.', ':!*.md'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
   assert.deepEqual(named, ['app.json']);
   try {
     delete process.env.GOOGLE_SERVICES_JSON; delete process.env.TAVVY_ANDROID_ID; assert.equal(config({ config: app }).android.package, current);
