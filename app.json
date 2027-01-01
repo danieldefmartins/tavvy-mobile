@@ -91,7 +91,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "edgeToEdgeEnabled": true,
       "versionCode": 1,
-      "package": "com.danieldefmartins.tavvymobile"
+      "package": "com.tavvy.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"

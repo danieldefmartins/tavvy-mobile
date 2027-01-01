@@ -9,12 +9,16 @@ Community reports, with the last 20 messages of a reported chat. Migration `2027
 replacing the live functions (they are renamed and called for older kinds), and one trigger refuses new messages
 in a closed chat or between people who blocked each other, also for the website.
 
-`delete-account` also clears `place-stories` and `verification-documents`.
+`delete-account` also clears the buckets `place-stories` and `verification-documents`, and calls
+`delete_own_account_leftovers()` (migration `202701010002`) for requests, chats, saved places and strikes, which
+have no link to the login and stayed behind.
 
-Deploy before the app that has these buttons: (1) migration `202701010001`, (2) function `delete-account`.
+Deploy before the app that has these buttons: (1) migrations `202701010001` and
+`202701010002`, (2) function `delete-account` (it fails without the second migration).
 Until then a report shows "not available" or "not saved", never a false thank-you; blocking a pro in a chat works as before.
 Tests: `chat-card-reports-sql` (needs `PGLITE_MODULE`), `chat-card-report-ui`, `account-deletion-files`.
-The Android app ID is one setting: `android.package` in `app.json` (`TAVVY_ANDROID_ID` tries another).
+The Android app ID is `com.tavvy.app` (approved January 1, 2027; permanent after the first upload), one setting:
+`android.package` in `app.json`. The iPhone app keeps its own ID.
 
 ## Android for a private Google Play test — January 1, 2027 (built, NOT uploaded)
 
@@ -31,8 +35,8 @@ and a newer library first. Release signing reads `TAVVY_UPLOAD_*` variables; pus
 Checks: TypeScript, suites with no new failures (five older ones fail on the base branch too), signed
 bundle installed and opened on an Android 16 emulator, screens walked in a read-only test build: light,
 dark, tablet, landscape, three-button bar, Portuguese, Arabic, offline. Not done: a real phone, push,
-Google sign-in, camera, real account creation, purchases. Open: final package name, web page for account
-deletion, link verification file, age check.
+Google sign-in, camera, real account creation, purchases. Open: web page for account deletion,
+link verification file.
 
 ## Every screen rebuilt in one look — December 27, 2026 (built, NOT released)
 

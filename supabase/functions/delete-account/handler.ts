@@ -222,6 +222,11 @@ export async function handleDeleteAccount(req: Request): Promise<DeletionResult>
 
     // 4. Caller-scoped SQL cleanup (reviews, favorites, live sessions, business
     // detachment, audit-identity clearing — see the account_deletion migration).
+    // Requests, chats and saved places have no link to the login: cleared by migration 202701010002.
+    const { error: leftoversError } = await callerClient.rpc("delete_own_account_leftovers");
+    if (leftoversError) {
+      return { status: "error", code: "CLEANUP_FAILED", message: leftoversError.message };
+    }
     const { error: rpcError } = await callerClient.rpc("delete_own_account_data");
     if (rpcError) {
       return { status: "error", code: "CLEANUP_FAILED", message: rpcError.message };
