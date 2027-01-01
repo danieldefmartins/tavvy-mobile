@@ -328,7 +328,7 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
                   Alert.alert(copy('Block author'),copy(CONTENT_BLOCK_SCOPE),[{text:copy('Cancel'),style:'cancel'},{text:copy('Block'),style:'destructive',onPress:async()=>{
                     setIsReporting(true);
                     try{await blockContentAuthor('story',currentStory.id);setShowOptionsMenu(false);notifyContentSafetyChanged();onClose();}
-                    catch(error){Alert.alert(copy('Author not blocked'),copy('Please try again.'));}
+                    catch(error){Alert.alert(copy('We could not block this person'),copy('Please try again.'));}
                     finally{setIsReporting(false);}
                   }}]);
                 }}><Ionicons name="person-remove-outline" size={24} color="#374151"/><Text style={styles.optionText}>{copy(isReporting?'Saving…':'Block author')}</Text></TouchableOpacity>

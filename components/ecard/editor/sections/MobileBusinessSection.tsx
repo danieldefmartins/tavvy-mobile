@@ -46,7 +46,7 @@ export default function MobileBusinessSection({ isDark }: MobileBusinessSectionP
           style={styles.infoIcon}
         />
         <Text style={[styles.infoText, { color: textSecondary }]}>
-          {copy('Configure your mobile business details. Menu items and live session features are managed from the live card page.')}
+          {copy('Add the details of your mobile business. Your menu and live location are managed on your published card\'s page.')}
         </Text>
       </View>
 

@@ -8,6 +8,10 @@ arrows on home; the "something went wrong" page. `older-screens-translated.test.
 Fixed on the way: a signed-in person could not report or block a story from a place or a universe page (the viewer was
 not told who is signed in, so it always asked to sign in).
 
+Wordings corrected after a language review: "live" on mobile business means the live location, not a video broadcast;
+"Civic Card" is a politician's card, not an identity card; a failed block says it failed; camera wording; Turkish uses
+"sen" like the rest of the app. Not read by native speakers yet.
+
 Left alone: registered in `App.tsx`, but no button leads there. Delete or connect them before translating.
 - Orders and papers: Order, OrderDashboard, VerificationUpload.
 - Places: RequestUniverse, RateCity, OwnerHighlights, QuickFindResults, CategoryBrowse, AtlasSearch, PlaceSchedule.
