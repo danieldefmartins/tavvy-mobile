@@ -28,12 +28,13 @@ const ROWS = `INSERT INTO auth.users(id) VALUES('${ANA}'),('${PRO}'),('${OUT}');
 INSERT INTO ecard_threads VALUES('${THREAD}','${DIGITAL}','${PRO}','${ANA}'); INSERT INTO pro_cards VALUES('${CARD}','${PRO}','Roof Co','Fast','About us',null,true); INSERT INTO digital_cards VALUES('${DIGITAL}','${PRO}','Pro Person','pro',true,true); INSERT INTO event_reviews VALUES('${REVIEW}','${PRO}','live','note');
 INSERT INTO pro_messages(match_id,sender_id,sender_type,content) VALUES('${MATCH}','${ANA}','customer','Hello'),('${MATCH}','${PRO}','pro','Something rude'); INSERT INTO ecard_messages(thread_id,sender_id,content) VALUES('${THREAD}','${ANA}','Hi there');`;
 
-async function ready() {
+async function ready(before) {
   const db = new PGlite(); await db.exec(GROUND);
   await db.exec("CREATE TABLE story_reports(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), story_id uuid, reporter_user_id uuid, reason text, created_at timestamptz DEFAULT now()); CREATE TABLE atlas_universes(id uuid, status text); CREATE TABLE universe_visits(id uuid, user_id uuid);");
   await db.exec(sql('202609220003_ugc_reporting_blocking.sql')); await db.exec(sql('202609220004_ugc_surface_coverage.sql'));
   // Production also knows pro_review, added outside this repository.
   await db.exec("ALTER TABLE community_reports DROP CONSTRAINT community_reports_content_kind_check; ALTER TABLE community_reports ADD CONSTRAINT community_reports_content_kind_check CHECK(content_kind IN('universe_review','event_review','civic_question','cruise_visit','place_photo','ecard_endorsement','ecard','pro_review'));");
+  if (before) await before(db);
   const mine = sql('202701010001_chat_and_card_reports.sql'); await db.exec(mine); await db.exec(mine); // twice on purpose
   await db.exec(ROWS);
   const as = async (uid, text, values = [], role = 'authenticated') => { await db.exec(`SELECT set_config('test.uid','${uid}',false),set_config('test.role','${role}',false); SET ROLE ${role}`); try { return (await db.query(text, values)).rows; } finally { await db.exec('RESET ROLE'); } };
@@ -73,4 +74,15 @@ test('older kinds work as before and no known kind is lost', opt, async () => {
   assert.equal(reports.find(r => r.content_kind === 'event_review').text, 'note'); assert.equal(reports.find(r => r.content_kind === 'ecard').publicPath, '/pro');
   await t.db.query(`INSERT INTO community_reports(content_kind,content_id,reporter_id,reason) VALUES('pro_review','${id(60)}','${ANA}','spam')`);
   await assert.rejects(t.report(ANA, 'nonsense', REVIEW), /SAFETY_CONTENT_UNAVAILABLE/);
+});
+test('the check before says go on a fresh database and stop on a changed one', opt, async () => {
+  const check = fs.readFileSync(path.join(root, 'supabase/manual/202701010001_2_check_before.sql'), 'utf8'), bad = async db => (await db.exec(check)).flatMap(part => part.rows || []).filter(row => row.result !== 'ok').map(row => row.what);
+  let first; const t = await ready(async db => { await db.exec('CREATE TABLE account_deletion_policy(id boolean); CREATE FUNCTION delete_own_account_data() RETURNS jsonb LANGUAGE sql AS $$SELECT null::jsonb$$'); first = await bad(db); });
+  assert.deepEqual(first, []); assert.deepEqual(await bad(t.db), ['not applied before: admin_safety_content_snapshot_public(text,uuid)', 'not applied before: resolve_safety_content_public(text,uuid)']);
+});
+test('taking it back restores the old behaviour and keeps the reports', opt, async () => {
+  const t = await ready(), undo = fs.readFileSync(path.join(root, 'supabase/manual/202701010001_undo.sql'), 'utf8'); await t.report(ANA, 'pro_chat', MATCH); await t.block(ANA, 'pro_chat', MATCH); await t.db.exec(undo); await t.db.exec(undo);
+  await t.db.query(`INSERT INTO pro_messages(match_id,sender_id,sender_type,content) VALUES('${MATCH}','${PRO}','pro','works')`); await t.report(ANA, 'event_review', REVIEW); await assert.rejects(t.report(ANA, 'pro_chat', MATCH), /SAFETY_CONTENT_UNAVAILABLE/);
+  assert.equal((await t.db.query("SELECT 1 FROM community_reports WHERE content_kind='pro_chat'")).rows.length, 1); assert.equal((await t.as(ANA, 'SELECT id FROM pro_cards')).length, 1);
+  await t.db.exec(sql('202701010001_chat_and_card_reports.sql')); await t.report(OUT, 'pro_card', CARD);
 });
