@@ -39,7 +39,7 @@ export default function CivicSection({ isDark }: CivicSectionProps) {
         label="Ballot Number"
         value={card.ballot_number || ''}
         onChange={(v) => set('ballot_number', v)}
-        placeholder="e.g. 12345"
+        placeholder="12345"
         isDark={isDark}
       />
 
@@ -85,7 +85,7 @@ export default function CivicSection({ isDark }: CivicSectionProps) {
         label="Region"
         value={card.region || ''}
         onChange={(v) => set('region', v)}
-        placeholder="e.g. S\u00E3o Paulo, District 5"
+        placeholder="e.g. São Paulo, District 5"
         isDark={isDark}
       />
     </EditorSection>

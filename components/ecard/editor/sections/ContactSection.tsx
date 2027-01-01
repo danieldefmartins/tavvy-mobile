@@ -145,7 +145,7 @@ export default function ContactSection({ isDark, isPro }: ContactSectionProps) {
           style={styles.collapsibleHeader}
         >
           <Text style={[styles.collapsibleLabel, { color: textSecondary }]}>
-            Full Address (optional)
+            {copy('Full Address (optional)')}
           </Text>
           <Ionicons
             name={addressOpen ? 'chevron-up' : 'chevron-down'}

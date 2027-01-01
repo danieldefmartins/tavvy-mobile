@@ -279,7 +279,7 @@ function PlaceDetailsScreen({ route, navigation }: any) {
       {([['apple', 'Apple Maps', 'map'], ['google', 'Google Maps', 'logo-google'], ['waze', 'Waze', 'car']] as const).filter(([app]) => app !== 'apple' || Platform.OS === 'ios').map(([app, label, icon]) => <TouchableOpacity key={app} accessibilityRole="button" onPress={() => openMapsApp(app)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, borderRadius: 16, backgroundColor: c.panel, paddingHorizontal: 16, marginBottom: 8 }}><Ionicons name={icon} size={22} color={c.link} /><Text style={[line, { fontWeight: '600' }]}>{label}</Text></TouchableOpacity>)}
     </View></TouchableOpacity></Modal>
     <PlaceReviewHistory visible={historyOpen} placeId={canonicalPlaceId || ''} placeName={place.name} version={safetyVersion + reviewVersion} onClose={() => setHistoryOpen(false)} onSignIn={() => { setHistoryOpen(false); navigation.navigate('Login', { returnTo: 'PlaceDetails', returnParams: { placeId } }); }} />
-    <StoryViewer visible={showStoryViewer} stories={stories} placeName={place.name} placeImage={place.coverImageUrl || undefined} onClose={() => setShowStoryViewer(false)} />
+    <StoryViewer visible={showStoryViewer} stories={stories} placeName={place.name} placeImage={place.coverImageUrl || undefined} currentUserId={user?.id} onClose={() => setShowStoryViewer(false)} />
   </View>;
 }
 export default withScreenErrorBoundary(PlaceDetailsScreen, 'PlaceDetailsScreen');

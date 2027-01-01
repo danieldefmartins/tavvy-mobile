@@ -26,6 +26,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import {notifyContentSafetyChanged} from './ContentSafetyActions';
 import {blockContentAuthor,reportContent,CONTENT_BLOCK_SCOPE} from '../lib/contentSafety';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
+import { timeAgo } from '../lib/timeAgo';
+import i18n from '../i18n';
 import { PlaceStory, markStoryViewed, StoryReport } from '../lib/storyService';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -53,6 +56,7 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
   onClose,
   onStoryViewed,
 }) => {
+  const copy = useReleaseCopy();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [isPaused, setIsPaused] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -159,19 +163,6 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
     // Middle tap does nothing (just pause/resume)
   };
 
-  // Format timestamp
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    
-    if (diffHours < 1) return 'Just now';
-    if (diffHours < 24) return `${diffHours}h ago`;
-    const diffDays = Math.floor(diffHours / 24);
-    return `${diffDays}d ago`;
-  };
-
   if (!visible || !currentStory) return null;
 
   return (
@@ -222,10 +213,10 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
               )}
               <View style={styles.headerText}>
                 <Text style={styles.placeName} numberOfLines={1}>
-                  {placeName || 'Place'}
+                  {placeName || copy('Place')}
                 </Text>
                 <Text style={styles.timestamp}>
-                  {currentStory.story_kind==='owner_highlight'?'From the restaurant':'Guest story'} · {formatTime(currentStory.created_at)}
+                  {currentStory.story_kind==='owner_highlight'?copy('From the restaurant'):copy('Guest story')} · {timeAgo(currentStory.created_at, i18n.language)}
                 </Text>
               </View>
             </View>
@@ -235,11 +226,11 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
                   setIsPaused(true);
                   setShowOptionsMenu(true);
                 }} 
-                style={styles.optionsButton}
+                style={styles.optionsButton} accessibilityRole="button" accessibilityLabel={copy('Content options')}
               >
                 <Ionicons name="ellipsis-horizontal" size={24} color="#fff" />
               </TouchableOpacity>
-              <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copy('Close')} onPress={onClose} style={styles.closeButton}>
                 <Ionicons name="close" size={28} color="#fff" />
               </TouchableOpacity>
             </View>
@@ -330,17 +321,17 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
                   }}
                 >
                   <Ionicons name="flag-outline" size={24} color="#EF4444" />
-                  <Text style={styles.optionTextDanger}>Report Story</Text>
+                  <Text style={styles.optionTextDanger}>{copy('Report content')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.optionItem} disabled={isReporting} onPress={()=>{
-                  if(!currentUserId){Alert.alert('Sign in required','Open Profile and choose Log In to block an author.');return;}
-                  Alert.alert('Block author',CONTENT_BLOCK_SCOPE,[{text:'Cancel',style:'cancel'},{text:'Block',style:'destructive',onPress:async()=>{
+                  if(!currentUserId){Alert.alert(copy('Sign in required'),copy('Open Profile and choose Log In first.'));return;}
+                  Alert.alert(copy('Block author'),copy(CONTENT_BLOCK_SCOPE),[{text:copy('Cancel'),style:'cancel'},{text:copy('Block'),style:'destructive',onPress:async()=>{
                     setIsReporting(true);
                     try{await blockContentAuthor('story',currentStory.id);setShowOptionsMenu(false);notifyContentSafetyChanged();onClose();}
-                    catch(error){Alert.alert('Author not blocked',error instanceof Error?error.message:'Please try again.');}
+                    catch(error){Alert.alert(copy('Author not blocked'),copy('Please try again.'));}
                     finally{setIsReporting(false);}
                   }}]);
-                }}><Ionicons name="person-remove-outline" size={24} color="#374151"/><Text style={styles.optionText}>{isReporting?'Saving…':'Block author'}</Text></TouchableOpacity>
+                }}><Ionicons name="person-remove-outline" size={24} color="#374151"/><Text style={styles.optionText}>{copy(isReporting?'Saving…':'Block author')}</Text></TouchableOpacity>
                 <View style={styles.optionDivider} />
                 <TouchableOpacity
                   style={styles.optionItem}
@@ -350,7 +341,7 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
                   }}
                 >
                   <Ionicons name="close-outline" size={24} color="#6B7280" />
-                  <Text style={styles.optionText}>Cancel</Text>
+                  <Text style={styles.optionText}>{copy('Cancel')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -370,7 +361,7 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
           <View style={styles.reportOverlay}>
             <View style={styles.reportModal}>
               <View style={styles.reportHeader}>
-                <Text style={styles.reportTitle}>Report Story</Text>
+                <Text style={styles.reportTitle}>{copy('Report content')}</Text>
                 <TouchableOpacity
                   onPress={() => {
                     setShowReportModal(false);
@@ -381,15 +372,15 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
                 </TouchableOpacity>
               </View>
               <Text style={styles.reportSubtitle}>
-                Why are you reporting this story?
+                {copy('Why are you reporting this story?')}
               </Text>
               <ScrollView style={styles.reportOptions}>
                 {[
-                  { reason: 'sexual' as const, label: 'Sexual Content', icon: 'warning-outline' },
-                  { reason: 'explicit' as const, label: 'Explicit/Graphic Content', icon: 'eye-off-outline' },
-                  { reason: 'harassment' as const, label: 'Harassment or Bullying', icon: 'hand-left-outline' },
-                  { reason: 'violent' as const, label: 'Violence or Threats', icon: 'alert-circle-outline' },
-                  { reason: 'spam' as const, label: 'Spam or Misleading', icon: 'megaphone-outline' },
+                  { reason: 'sexual' as const, label: 'Sexual content', icon: 'warning-outline' },
+                  { reason: 'explicit' as const, label: 'Offensive content', icon: 'eye-off-outline' },
+                  { reason: 'harassment' as const, label: 'Harassment', icon: 'hand-left-outline' },
+                  { reason: 'violent' as const, label: 'Violence', icon: 'alert-circle-outline' },
+                  { reason: 'spam' as const, label: 'Spam', icon: 'megaphone-outline' },
                   { reason: 'other' as const, label: 'Other', icon: 'ellipsis-horizontal-outline' },
                 ].map((item) => (
                   <TouchableOpacity
@@ -398,16 +389,16 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
                     disabled={isReporting}
                     onPress={async () => {
                       if (!currentUserId) {
-                        Alert.alert('Login Required', 'Please log in to report stories.');
+                        Alert.alert(copy('Sign in required'), copy('Open Profile and choose Log In first.'));
                         return;
                       }
                       setIsReporting(true);
                       try {
                         await reportContent('story',currentStory.id,item.reason==='explicit'?'offensive':item.reason);
                           Alert.alert(
-                            'Report Submitted',
-                            'Thank you for your report. Our team will review this story.',
-                            [{ text: 'OK', onPress: () => {
+                            copy('Thank you'),
+                            copy('Report sent to Tavvy for review.'),
+                            [{ text: copy('OK'), onPress: () => {
                               setShowReportModal(false);
                               setIsPaused(false);
                               goToNext();
@@ -415,20 +406,20 @@ export const StoryViewer: React.FC<StoryViewerProps> = ({
                           );
 
                       } catch (error) {
-                        Alert.alert('Error', 'Failed to submit report. Please try again.');
+                        Alert.alert(copy('Something went wrong'), copy('Please try again.'));
                       } finally {
                         setIsReporting(false);
                       }
                     }}
                   >
                     <Ionicons name={item.icon as any} size={24} color="#374151" />
-                    <Text style={styles.reportOptionText}>{item.label}</Text>
+                    <Text style={styles.reportOptionText}>{copy(item.label)}</Text>
                     {isReporting && <ActivityIndicator size="small" color="#3B82F6" />}
                   </TouchableOpacity>
                 ))}
               </ScrollView>
               <Text style={styles.reportDisclaimer}>
-                Reports are reviewed by Tavvy. Reporting does not automatically remove content.
+                {copy('Reports are reviewed by Tavvy. Reporting does not automatically remove content.')}
               </Text>
             </View>
           </View>
@@ -645,7 +636,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   reportOptions: {
-    maxHeight: 300,
+    maxHeight: 420,
+    flexShrink: 1,
   },
   reportOption: {
     flexDirection: 'row',

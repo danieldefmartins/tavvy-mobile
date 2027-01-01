@@ -273,9 +273,9 @@ function CardHero({ photos, isCategory, name, meta, address, onPress, surface, c
       {isCategory ? <Text style={[badge, { position: 'absolute', left: 12, bottom: 12, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' }]}>{copy('Illustration')}</Text>
         : uris.length > 1 && (
         <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 20, padding: 2 }}>
-          <TouchableOpacity disabled={current === 0} onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel="Previous photo" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', opacity: current === 0 ? 0.35 : 1 }}><Ionicons name="chevron-back" size={16} color="#fff" /></TouchableOpacity>
+          <TouchableOpacity disabled={current === 0} onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel={copy('Previous photo')} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', opacity: current === 0 ? 0.35 : 1 }}><Ionicons name="chevron-back" size={16} color="#fff" /></TouchableOpacity>
           <Text style={[badge, { paddingHorizontal: 4, fontVariant: ['tabular-nums'] }]} accessibilityLiveRegion="polite">{current + 1} / {uris.length}</Text>
-          <TouchableOpacity disabled={current === uris.length - 1} onPress={() => step(1)} accessibilityRole="button" accessibilityLabel="Next photo" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', opacity: current === uris.length - 1 ? 0.35 : 1 }}><Ionicons name="chevron-forward" size={16} color="#fff" /></TouchableOpacity>
+          <TouchableOpacity disabled={current === uris.length - 1} onPress={() => step(1)} accessibilityRole="button" accessibilityLabel={copy('Next photo')} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', opacity: current === uris.length - 1 ? 0.35 : 1 }}><Ionicons name="chevron-forward" size={16} color="#fff" /></TouchableOpacity>
         </View>
       )}
     </View>
@@ -551,7 +551,7 @@ function HomeScreen({ navigation, route }: { navigation: any; route?: any }) {
     try {
       const coords = location || userLocation;
       if (!coords) {
-        Alert.alert('Location Required', 'Unable to get your current location. Please try again.');
+        Alert.alert(copy('We could not find where you are. Turn on location on your phone and try again.'));
         return;
       }
       

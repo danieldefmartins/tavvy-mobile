@@ -376,7 +376,7 @@ export default function UniverseLandingScreen() {
       const { error } = await supabase.from('universe_reviews').insert({ universe_id: universe.id, user_id: user.id, type: reviewType, text: reviewText.trim() });
       if (error) throw error;
       setReviewType(null); setReviewText(''); await loadUniverseData(); setActiveTab('Reviews');
-    } catch { setReviewSubmitError('Unable to post your review. Please try again.'); }
+    } catch { setReviewSubmitError('We could not post your review. Please try again.'); }
     finally { setReviewSaving(false); }
   };
 
@@ -480,7 +480,7 @@ export default function UniverseLandingScreen() {
                 />
                 <View style={styles.subUniverseContent}>
                   <Text style={styles.subUniverseName} numberOfLines={1}>{subUniverse.name}</Text>
-                  <Text style={styles.subUniverseCount}>{subUniverse.place_count || 0} places</Text>
+                  <Text style={styles.subUniverseCount}>{copy('Places')}: {subUniverse.place_count || 0}</Text>
                 </View>
               </TouchableOpacity>
             ))}
@@ -548,7 +548,7 @@ export default function UniverseLandingScreen() {
       <View style={styles.placesSection}>
         <View style={styles.placesHeader}>
           <Text style={styles.placesTitle}>{copy('Places in this Universe')}</Text>
-          <Text style={styles.placesCount}>{filteredPlaces.length} places</Text>
+          <Text style={styles.placesCount}>{copy('Places')}: {filteredPlaces.length}</Text>
         </View>
 
         {filteredPlaces.length > 0 ? (
@@ -566,12 +566,12 @@ export default function UniverseLandingScreen() {
                 <View style={styles.placeHeader}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.placeName} numberOfLines={1}>{place.name}</Text>
-                    <Text style={styles.placeZone}>{place.tavvy_category || 'Attraction'}</Text>
+                    <Text style={styles.placeZone}>{place.tavvy_category || copy('Place')}</Text>
                   </View>
                 </View>
                 <View style={styles.placeTags}>
                   <View style={styles.placeTag}>
-                    <Text style={styles.placeTagText}>{place.tavvy_subcategory || 'Place'}</Text>
+                    <Text style={styles.placeTagText}>{place.tavvy_subcategory || copy('Place')}</Text>
                   </View>
                 </View>
               </View>
@@ -619,7 +619,7 @@ export default function UniverseLandingScreen() {
   // Reviews Tab (matching Place Details style)
   const renderReviewsTab = () => (
     <View style={styles.reviewsTabContainer}>
-      {!!reviewsError && <Text accessibilityRole="alert">{reviewsError}</Text>}
+      {!!reviewsError && <Text accessibilityRole="alert">{copy(reviewsError)}</Text>}
       {/* Community Signals Card */}
       <View style={styles.signalsCard}>
         <Text style={styles.signalsTitle}>{copy('Community Reviews')}</Text>
@@ -633,7 +633,7 @@ export default function UniverseLandingScreen() {
           <Ionicons name="thumbs-up" size={18} color="#FFFFFF" style={{ marginRight: 10 }} />
           <Text style={styles.signalBarText}>
             {goodReviews.length > 0 
-              ? `The Good · ${goodReviews.length} reviews` 
+              ? `${copy('The Good')} · ${goodReviews.length}` 
               : `${copy('The Good')} · ${copy('Be the first to tap!')}`}
           </Text>
         </TouchableOpacity>
@@ -647,7 +647,7 @@ export default function UniverseLandingScreen() {
           <Ionicons name="sparkles" size={18} color="#FFFFFF" style={{ marginRight: 10 }} />
           <Text style={styles.signalBarText}>
             {vibeReviews.length > 0 
-              ? `The Vibe · ${vibeReviews.length} reviews` 
+              ? `${copy('The Vibe')} · ${vibeReviews.length}` 
               : `${copy('The Vibe')} · ${copy('Be the first to tap!')}`}
           </Text>
         </TouchableOpacity>
@@ -661,7 +661,7 @@ export default function UniverseLandingScreen() {
           <Ionicons name="alert-circle" size={18} color="#FFFFFF" style={{ marginRight: 10 }} />
           <Text style={styles.signalBarText}>
             {headsUpReviews.length > 0 
-              ? `Heads Up · ${headsUpReviews.length} reviews` 
+              ? `${copy('Heads Up')} · ${headsUpReviews.length}` 
               : `${copy('Heads Up')} · ${copy('Be the first to tap!')}`}
           </Text>
         </TouchableOpacity>
@@ -715,9 +715,9 @@ export default function UniverseLandingScreen() {
     <View style={styles.infoTabContainer}>
       {/* Universe Description */}
       <View style={styles.infoCard}>
-        <Text style={styles.infoCardTitle}>About {universe?.name}</Text>
+        <Text style={styles.infoCardTitle}>{copy('About')}</Text>
         <Text style={styles.infoCardText}>
-          {universe?.description || 'No description available yet. Be the first to suggest one!'}
+          {universe?.description || copy('No description yet.')}
         </Text>
       </View>
 
@@ -726,7 +726,7 @@ export default function UniverseLandingScreen() {
         <Text style={styles.infoCardTitle}>{copy('Location')}</Text>
         <View style={styles.infoRow}>
           <Ionicons name="location" size={20} color={c.link} />
-          <Text style={styles.infoRowText}>{universe?.location || 'Location not specified'}</Text>
+          <Text style={styles.infoRowText}>{universe?.location || copy('Location not specified')}</Text>
         </View>
         {universe?.latitude && universe?.longitude && (
           <View style={styles.infoRow}>
@@ -794,7 +794,7 @@ export default function UniverseLandingScreen() {
               <Ionicons name="arrow-back" size={24} color="#1F2937" />
             </TouchableOpacity>
             <View style={styles.navActions}>
-              <TouchableOpacity accessibilityLabel={copy('Share')} style={styles.navButton} onPress={() => Share.share({ message: `${universe.name} https://tavvy.com/app/universe/${universe.slug || universe.id}` }).catch(() => Alert.alert('Unable to share', 'Please try again.'))}>
+              <TouchableOpacity accessibilityLabel={copy('Share')} style={styles.navButton} onPress={() => Share.share({ message: `${universe.name} https://tavvy.com/app/universe/${universe.slug || universe.id}` }).catch(() => Alert.alert(copy('Could not share'), copy('Please try again.')))}>
                 <Ionicons name="share-outline" size={24} color="#1F2937" />
               </TouchableOpacity>
             </View>
@@ -809,7 +809,7 @@ export default function UniverseLandingScreen() {
             <Text style={styles.heroTitle}>{universe.name}</Text>
             <View style={styles.heroMeta}>
               <Ionicons name="location" size={14} color="#fff" style={{ marginRight: 4 }} />
-              <Text style={styles.heroMetaText}>{universe.location || 'Location TBD'}</Text>
+              <Text style={styles.heroMetaText}>{universe.location || copy('Location not specified')}</Text>
             </View>
           </View>
         </View>
@@ -832,6 +832,7 @@ export default function UniverseLandingScreen() {
         {/* Stories Row */}
         <StoriesRow
           universeId={universe?.id}
+          currentUserId={user?.id}
           onAddStoryPress={() => navigation.navigate('StoryUpload' as never, { universeId: universe?.id, universeName: universe?.name } as never)}
         />
 
@@ -869,11 +870,11 @@ export default function UniverseLandingScreen() {
         <View style={styles.modalOverlay}><View style={styles.modalContent}>
           <Text style={styles.modalTitle}>{copy('Write a review')}</Text>
           {!user ? <Text style={{ color: c.text }}>{copy('Sign in to share your experience.')}</Text> : <>
-            <View style={{ flexDirection: 'row', gap: 12, marginVertical: 16 }}>{(['good', 'vibe', 'heads_up'] as const).map(type => <TouchableOpacity key={type} onPress={() => setReviewType(type)}><Text style={{ color: reviewType === type ? c.link : c.text }}>{type === 'good' ? 'The Good' : type === 'vibe' ? 'The Vibe' : 'Heads Up'}</Text></TouchableOpacity>)}</View>
-            <TextInput accessibilityLabel="Your review" value={reviewText} onChangeText={setReviewText} multiline maxLength={4000} style={styles.suggestionInput} />
-            <TouchableOpacity disabled={reviewSaving || !reviewText.trim()} onPress={submitReview} style={styles.submitButton}><Text style={styles.submitButtonText}>{reviewSaving ? 'Posting…' : 'Post review'}</Text></TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 12, marginVertical: 16 }}>{(['good', 'vibe', 'heads_up'] as const).map(type => <TouchableOpacity key={type} onPress={() => setReviewType(type)}><Text style={{ color: reviewType === type ? c.link : c.text }}>{copy(type === 'good' ? 'The Good' : type === 'vibe' ? 'The Vibe' : 'Heads Up')}</Text></TouchableOpacity>)}</View>
+            <TextInput accessibilityLabel={copy('Your review')} value={reviewText} onChangeText={setReviewText} multiline maxLength={4000} style={styles.suggestionInput} />
+            <TouchableOpacity disabled={reviewSaving || !reviewText.trim()} onPress={submitReview} style={styles.submitButton}><Text style={styles.submitButtonText}>{copy(reviewSaving ? 'Posting…' : 'Post review')}</Text></TouchableOpacity>
           </>}
-          {!!reviewSubmitError && <Text accessibilityRole="alert">{reviewSubmitError}</Text>}
+          {!!reviewSubmitError && <Text accessibilityRole="alert">{copy(reviewSubmitError)}</Text>}
           <TouchableOpacity disabled={reviewSaving} onPress={() => setReviewType(null)} style={{ padding: 16 }}><Text style={{ color: c.text }}>{copy('Close')}</Text></TouchableOpacity>
         </View></View>
       </Modal>
@@ -936,7 +937,7 @@ export default function UniverseLandingScreen() {
             </View>
             
             <Text style={styles.modalSubtitle}>
-              Help us improve {universe?.name}. Your suggestion will be reviewed by our team.
+              {copy('Your suggestion will be reviewed by our team.')}
             </Text>
             
             <TextInput
@@ -970,14 +971,14 @@ export default function UniverseLandingScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { maxHeight: '85%' }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>🍽️ What do you want to eat?</Text>
+              <Text style={styles.modalTitle}>🍽️ {copy('What do you want to eat?')}</Text>
               <TouchableOpacity onPress={() => { setShowFoodSearchModal(false); setFoodSearchQuery(''); setFoodSearchResults([]); }}>
                 <Ionicons name="close" size={24} color={c.text} />
               </TouchableOpacity>
             </View>
             
             <Text style={styles.modalSubtitle}>
-              Search for a food item and we'll show you which restaurants have it!
+              {copy('Search for a dish and see which restaurants have it.')}
             </Text>
             
             {/* Search Input */}
@@ -985,7 +986,7 @@ export default function UniverseLandingScreen() {
               <Ionicons name="search" size={20} color="#9CA3AF" />
               <TextInput
                 style={styles.foodSearchTextInput}
-                placeholder="e.g., pizza, burger, vegan..."
+                placeholder={copy('e.g. pizza, burger, vegan')}
                 placeholderTextColor="#9CA3AF"
                 value={foodSearchQuery}
                 onChangeText={handleFoodSearch}
@@ -1001,15 +1002,15 @@ export default function UniverseLandingScreen() {
             {/* Quick Suggestions */}
             {!foodSearchQuery && (
               <View style={styles.foodSuggestions}>
-                <Text style={styles.foodSuggestionsLabel}>POPULAR SEARCHES</Text>
+                <Text style={styles.foodSuggestionsLabel}>{copy('Popular searches')}</Text>
                 <View style={styles.foodSuggestionsRow}>
-                  {['Pizza', 'Burger', 'Ice Cream', 'Chicken', 'Salad', 'Vegan', 'Fries', 'Hot Dog'].map((suggestion) => (
+                  {['Pizza', 'Burger', 'Ice cream', 'Chicken', 'Salad', 'Vegan', 'Fries', 'Hot dog'].map((suggestion) => (
                     <TouchableOpacity
                       key={suggestion}
                       style={styles.foodSuggestionChip}
                       onPress={() => handleFoodSearch(suggestion)}
                     >
-                      <Text style={styles.foodSuggestionText}>{suggestion}</Text>
+                      <Text style={styles.foodSuggestionText}>{copy(suggestion)}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -1018,21 +1019,21 @@ export default function UniverseLandingScreen() {
 
             {/* Results */}
             <ScrollView style={styles.foodResultsContainer}>
-              {foodSearchError ? <Text accessibilityRole="alert">{foodSearchError}</Text> : foodSearchLoading ? (
+              {foodSearchError ? <Text accessibilityRole="alert">{copy('We could not load this. Check your internet and try again.')}</Text> : foodSearchLoading ? (
                 <View style={styles.foodEmptyState}>
                   <Text style={{ fontSize: 24, marginBottom: 8 }}>🔍</Text>
-                  <Text style={styles.foodEmptyText}>Searching menus...</Text>
+                  <Text style={styles.foodEmptyText}>{copy('Searching menus…')}</Text>
                 </View>
               ) : foodSearchQuery && foodSearchResults.length === 0 ? (
                 <View style={styles.foodEmptyState}>
                   <Text style={{ fontSize: 48, marginBottom: 12 }}>🤷</Text>
-                  <Text style={styles.foodEmptyText}>No menu items found for "{foodSearchQuery}"</Text>
-                  <Text style={styles.foodEmptySubtext}>Try a different search term or check back later as menus are being added.</Text>
+                  <Text style={styles.foodEmptyText}>{copy('No menu items found')}: {foodSearchQuery}</Text>
+                  <Text style={styles.foodEmptySubtext}>{copy('Try another word. More menus are added over time.')}</Text>
                 </View>
               ) : foodSearchResults.length > 0 ? (
                 <View>
                   <Text style={styles.foodResultsCount}>
-                    {foodSearchResults.length} RESULT{foodSearchResults.length !== 1 ? 'S' : ''} FOUND
+                    {copy('Results')}: {foodSearchResults.length}
                   </Text>
                   {foodSearchResults.map((item) => (
                     <TouchableOpacity
@@ -1080,7 +1081,6 @@ export default function UniverseLandingScreen() {
               ) : (
                 <View style={styles.foodEmptyState}>
                   <Text style={{ fontSize: 48, marginBottom: 12 }}>🍔</Text>
-                  <Text style={styles.foodEmptyText}>Search for your favorite food above!</Text>
                 </View>
               )}
             </ScrollView>

@@ -1,5 +1,22 @@
 # Tavvy current engineering status
 
+## Older pages in 17 languages — January 1, 2027 (NOT released)
+
+Translated, because a person can open them: universe page with its reviews, food search and share messages; the older
+universe page with places; story viewer (report, block, times); all parts of the eCard editor; restaurant demo; photo
+arrows on home; the "something went wrong" page. `older-screens-translated.test.cjs` fails if fixed English comes back.
+Fixed on the way: a signed-in person could not report or block a story from a place or a universe page (the viewer was
+not told who is signed in, so it always asked to sign in).
+
+Left alone: registered in `App.tsx`, but no button leads there. Delete or connect them before translating.
+- Orders and papers: Order, OrderDashboard, VerificationUpload.
+- Places: RequestUniverse, RateCity, OwnerHighlights, QuickFindResults, CategoryBrowse, AtlasSearch, PlaceSchedule.
+- Pros: ProsProjectStatus, ProsRequestQuote, RealtorsHub, RealtorsBrowse (the Realtors tool is hidden until it has content).
+- Older cards: CreateDigitalCard, MyDigitalCard, MyCards, CardSettings, ECardCreate, ECardDashboard, ECardAddLink,
+  ECardEditLink, ECardThemes, ECardPreview, ECardNFCWrite, ECardFormBlock, ECardTemplateGallery, ECardColorPicker,
+  ECardBlockBuilder, ECardOnboarding (Platforms, Profile, Links, Complete).
+- Staff only: StoryModeration, BusinessStoryModeration. StoryAnalytics: only a notification names it and nothing opens it.
+
 ## Faults found by an outside review, fixed before the first Android test — January 1, 2027 (NOT released)
 
 - Photo, review, claim and ship buttons work from Tools, Explore and the provider pages too: the missing pages are

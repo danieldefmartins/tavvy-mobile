@@ -131,10 +131,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
     if (!requirePro()) return;
     const { status } = await requestPhotoAccess();
     if (status !== 'granted') {
-      Alert.alert(
-        'Permission Required',
-        'Please grant photo library access to add gallery images.',
-      );
+      Alert.alert(copy('Your photos could not open. Allow photos for Tavvy in your phone settings.'));
       return;
     }
 
@@ -158,24 +155,24 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
         },
       });
     });
-  }, [dispatch, requirePro]);
+  }, [dispatch, requirePro, copy]);
 
   const handleGalleryRemove = useCallback(
     (id: string) => {
       Alert.alert(
-        'Remove Image',
-        'Are you sure you want to remove this image?',
+        copy('Remove this image?'),
+        undefined,
         [
-          { text: "Cancel", style: "cancel" },
+          { text: copy("Cancel"), style: "cancel" },
           {
-            text: "Remove",
+            text: copy("Remove"),
             style: 'destructive',
             onPress: () => dispatch({ type: 'REMOVE_GALLERY_IMAGE', id }),
           },
         ],
       );
     },
-    [dispatch],
+    [dispatch, copy],
   );
 
   // -- Video Handlers ---------------------------------------------------------
@@ -194,29 +191,26 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
   const handleRemoveVideo = useCallback(
     (index: number) => {
       Alert.alert(
-        'Remove Video',
-        'Are you sure you want to remove this video?',
+        copy('Remove this video?'),
+        undefined,
         [
-          { text: "Cancel", style: "cancel" },
+          { text: copy("Cancel"), style: "cancel" },
           {
-            text: "Remove",
+            text: copy("Remove"),
             style: 'destructive',
             onPress: () => dispatch({ type: 'REMOVE_VIDEO', index }),
           },
         ],
       );
     },
-    [dispatch],
+    [dispatch, copy],
   );
 
   const handleVideoFileUpload = useCallback(async () => {
     if (!requirePro()) return;
     const { status } = await requestPhotoAccess();
     if (status !== 'granted') {
-      Alert.alert(
-        'Permission Required',
-        'Please grant photo library access to upload videos.',
-      );
+      Alert.alert(copy('Your photos could not open. Allow photos for Tavvy in your phone settings.'));
       return;
     }
 
@@ -235,7 +229,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
       const { data: { session } } = await supabase.auth.getSession();
       const userId = session?.user?.id;
       if (!userId) {
-        Alert.alert("Error", 'Please sign in to upload videos.');
+        Alert.alert(copy('Sign in required'), copy('Open Profile and choose Log In first.'));
         return;
       }
 
@@ -253,7 +247,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
 
       if (error) {
         console.error('Video upload error:', error);
-        Alert.alert("Upload Failed", 'Failed to upload video. Please try again.');
+        Alert.alert(copy('Upload failed'), copy('Please try again.'));
         return;
       }
 
@@ -266,11 +260,11 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
       }
     } catch (err) {
       console.error('Video upload error:', err);
-      Alert.alert("Upload Failed", 'Failed to upload video. Please try again.');
+      Alert.alert(copy('Upload failed'), copy('Please try again.'));
     } finally {
       setUploading(false);
     }
-  }, [requirePro]);
+  }, [requirePro, copy]);
 
   // -- Thumbnail Handlers -----------------------------------------------------
 
@@ -285,7 +279,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
       const { data: { session } } = await supabase.auth.getSession();
       const userId = session?.user?.id;
       if (!userId) {
-        Alert.alert("Error", 'Please sign in to upload thumbnails.');
+        Alert.alert(copy('Sign in required'), copy('Open Profile and choose Log In first.'));
         return;
       }
 
@@ -302,7 +296,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
 
       if (error) {
         console.error('Thumbnail upload error:', error);
-        Alert.alert("Upload Failed", 'Failed to upload thumbnail.');
+        Alert.alert(copy('Upload failed'), copy('Please try again.'));
         return;
       }
 
@@ -321,11 +315,11 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
       setThumbnailModalOpen(false);
     } catch (err) {
       console.error('Thumbnail upload error:', err);
-      Alert.alert("Upload Failed", 'Failed to upload thumbnail.');
+      Alert.alert(copy('Upload failed'), copy('Please try again.'));
     } finally {
       setUploadingThumbnail(false);
     }
-  }, [dispatch]);
+  }, [dispatch, copy]);
 
   /** Open thumbnail picker — generates video frames if native module is available,
    *  otherwise falls back to image picker from photo library. */
@@ -359,7 +353,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
         }
 
         if (frames.length === 0) {
-          Alert.alert("Error", 'Could not generate frames from this video.');
+          Alert.alert(copy('We could not make pictures from this video.'));
           setThumbnailModalOpen(false);
         } else {
           setThumbnailFrames(frames);
@@ -367,7 +361,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
         }
       } catch (err) {
         console.error('Thumbnail generation error:', err);
-        Alert.alert("Error", 'Failed to generate video frames.');
+        Alert.alert(copy('We could not make pictures from this video.'));
         setThumbnailModalOpen(false);
       } finally {
         setGeneratingThumbnails(false);
@@ -505,7 +499,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                     <Text
                       style={[styles.videoTypeName, { color: textSecondary }]}
                     >
-                      {typeInfo.name}
+                      {copy(typeInfo.name)}
                     </Text>
                     <Text
                       style={[styles.videoUrl, { color: textSecondary }]}
@@ -522,7 +516,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                       >
                         <Ionicons name="image" size={12} color={isDark ? '#D3A4EE' : '#6C2496'} />
                         <Text style={styles.thumbnailButtonText}>
-                          {video.thumbnail_url ? 'Change Thumbnail' : 'Set Thumbnail'}
+                          {copy('Choose Cover Frame')}
                         </Text>
                       </TouchableOpacity>
                     )}
@@ -660,13 +654,13 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
                       <Ionicons name="cloud-upload" size={20} color={textSecondary} />
                     )}
                     <Text style={[styles.uploadButtonText, { color: uploading ? '#6C2496' : textSecondary }]}>
-                      {uploading ? 'Uploading...' : 'Choose Video from Device'}
+                      {copy(uploading ? 'Uploading…' : 'Choose a video from your device')}
                     </Text>
                   </TouchableOpacity>
 
                   <View style={styles.dividerRow}>
                     <View style={[styles.dividerLine, { backgroundColor: borderColor }]} />
-                    <Text style={[styles.dividerText, { color: textSecondary }]}>or paste URL</Text>
+                    <Text style={[styles.dividerText, { color: textSecondary }]}>{copy('or paste a link')}</Text>
                     <View style={[styles.dividerLine, { backgroundColor: borderColor }]} />
                   </View>
                 </>
@@ -769,7 +763,7 @@ export default function MediaSection({ isDark, isPro }: MediaSectionProps) {
               <View style={styles.thumbLoading}>
                 <ActivityIndicator size="large" color="#6C2496" />
                 <Text style={[styles.thumbLoadingText, { color: textSecondary }]}>
-                  Generating frames from video...
+                  {copy('Making pictures from the video…')}
                 </Text>
               </View>
             ) : (

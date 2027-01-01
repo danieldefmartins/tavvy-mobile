@@ -191,7 +191,7 @@ export default function TypePicker({ onSelect, isDark, countriesOnly = false, on
               </View>
               {country.featured && (
                 <View style={styles.civicBadge}>
-                  <Text style={styles.civicBadgeText}>Civic Card</Text>
+                  <Text style={styles.civicBadgeText}>{copy('Civic Card')}</Text>
                 </View>
               )}
               <Ionicons name="chevron-forward" size={16} color={textSecondary} />

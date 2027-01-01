@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, } from 'react-native';
 import { SafeAreaView } from './AppSafeAreaView';
+import i18n from '../i18n';
 import { Ionicons } from '@expo/vector-icons';
 
 interface Props {
@@ -57,9 +58,9 @@ class ErrorBoundary extends Component<Props, State> {
               <Ionicons name="warning-outline" size={64} color="#FF6B6B" />
             </View>
             
-            <Text style={styles.title}>Something went wrong</Text>
+            <Text style={styles.title}>{i18n.t('errorBoundary.title', { defaultValue: 'Something went wrong' })}</Text>
             <Text style={styles.message}>
-              We're sorry, but something unexpected happened. Please try again.
+              {i18n.t('errorBoundary.sorry', { defaultValue: 'Something unexpected happened. Please try again.' })}
             </Text>
             
             {__DEV__ && this.state.error && (
@@ -73,11 +74,11 @@ class ErrorBoundary extends Component<Props, State> {
             <TouchableOpacity 
               style={styles.retryButton} 
               onPress={this.handleRetry}
-              accessibilityLabel="Try again"
+              accessibilityLabel={i18n.t('errorBoundary.tryAgain', { defaultValue: 'Try again' })}
               accessibilityRole="button"
             >
               <Ionicons name="refresh" size={20} color="#fff" />
-              <Text style={styles.retryText}>Try Again</Text>
+              <Text style={styles.retryText}>{i18n.t('errorBoundary.tryAgain', { defaultValue: 'Try again' })}</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>

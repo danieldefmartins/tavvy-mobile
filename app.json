@@ -99,7 +99,7 @@
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "edgeToEdgeEnabled": true,
-      "versionCode": 2,
+      "versionCode": 3,
       "package": "com.tavvy.app"
     },
     "web": {

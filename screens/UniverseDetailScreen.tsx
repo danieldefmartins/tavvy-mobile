@@ -12,6 +12,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useReleaseCopy } from '../hooks/useReleaseCopy';
 import {
   View,
   Text,
@@ -79,6 +80,7 @@ interface Place {
 }
 
 export default function UniverseDetailScreen() {
+  const copy = useReleaseCopy();
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -260,7 +262,7 @@ export default function UniverseDetailScreen() {
       <View style={[styles.container, dynamicStyles.container, styles.loadingContainer]}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, dynamicStyles.textSecondary]}>Loading universe...</Text>
+        <Text style={[styles.loadingText, dynamicStyles.textSecondary]}>{copy('Loading…')}</Text>
       </View>
     );
   }
@@ -270,9 +272,9 @@ export default function UniverseDetailScreen() {
       <View style={[styles.container, dynamicStyles.container, styles.loadingContainer]}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <Ionicons name="planet-outline" size={48} color={theme.textSecondary} />
-        <Text style={[styles.loadingText, dynamicStyles.textSecondary]}>Universe not found</Text>
+        <Text style={[styles.loadingText, dynamicStyles.textSecondary]}>{copy('Not found')}</Text>
         <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backButtonSmall, { backgroundColor: theme.primary }]}>
-          <Text style={styles.backButtonText}>Go Back</Text>
+          <Text style={styles.backButtonText}>{copy('Go Back')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -425,7 +427,7 @@ export default function UniverseDetailScreen() {
                 {selectedPlanet.name}
               </Text>
               <Text style={[styles.selectedPlanetStats, dynamicStyles.textSecondary]}>
-                {selectedPlanet.place_count || places.length} Places
+                {copy('Places')}: {selectedPlanet.place_count || places.length}
               </Text>
             </View>
           )}
@@ -433,7 +435,7 @@ export default function UniverseDetailScreen() {
           {/* Places Section */}
           <View style={styles.placesSection}>
             <Text style={[styles.sectionTitle, dynamicStyles.text]}>
-              Places in {selectedPlanet?.name || 'this Universe'}
+              {selectedPlanet?.name ? `${copy('Places')} · ${selectedPlanet.name}` : copy('Places in this Universe')}
             </Text>
 
             {loadingPlaces ? (
@@ -456,12 +458,12 @@ export default function UniverseDetailScreen() {
                       {place.name}
                     </Text>
                     <Text style={[styles.placeCategory, dynamicStyles.textSecondary]} numberOfLines={1}>
-                      {place.tavvy_category || 'Attraction'}
+                      {place.tavvy_category || copy('Place')}
                     </Text>
                     <View style={styles.placeSignals}>
                       <Ionicons name="location" size={12} color={theme.primary} />
                       <Text style={[styles.placeSignalText, { color: theme.primary }]}>
-                        {place.tavvy_subcategory || 'Place'}
+                        {place.tavvy_subcategory || copy('Place')}
                       </Text>
                     </View>
                   </View>
@@ -472,7 +474,7 @@ export default function UniverseDetailScreen() {
               <View style={styles.emptyState}>
                 <Ionicons name="location-outline" size={48} color={theme.textSecondary} />
                 <Text style={[styles.emptyStateText, dynamicStyles.textSecondary]}>
-                  No places added yet
+                  {copy('No places found')}
                 </Text>
               </View>
             )}

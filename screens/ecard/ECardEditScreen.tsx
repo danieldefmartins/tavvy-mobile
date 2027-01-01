@@ -77,7 +77,7 @@ function EditorShell() {
     return (
       <SafeAreaView style={[styles.centered, { backgroundColor: bg }]}>
         <Text style={[styles.errorText, { color: '#EF4444' }]}>
-          {state.loadError}
+          {copy('We could not load this. Check your internet and try again.')}
         </Text>
         <TouchableOpacity style={[styles.backButton, { marginBottom: 12 }]} onPress={() => { if (!user) return; setInitialLoading(true); void loadCard(cardId, user.id).finally(() => setInitialLoading(false)); }}><Text style={styles.backButtonText}>{copy("Retry loading card")}</Text></TouchableOpacity>
         <TouchableOpacity

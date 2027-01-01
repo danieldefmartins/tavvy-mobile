@@ -128,6 +128,6 @@ test('legacy visibility flags cannot hide rendered media from the Pro check', ()
 
 test('approved Pro video upload sends native file bytes, not a URI object', async () => {
   const run = renderFeatureSection('components/ecard/editor/sections/MediaSection.tsx', true, {}, true);
-  const button = run.nodes.find(node => node.type === 'TouchableOpacity' && run.text(node) === 'Choose Video from Device');assert(button);
+  const button = run.nodes.find(node => node.type === 'TouchableOpacity' && run.text(node) === 'Choose a video from your device');assert(button);
   await button.props.onPress();assert.equal(run.uploadedBytes[0] instanceof ArrayBuffer, true);assert.deepEqual([...new Uint8Array(run.uploadedBytes[0])], [1, 2, 3]);assert.deepEqual(run.alerts, []);
 });

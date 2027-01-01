@@ -57,7 +57,7 @@ export default function AdvancedSection({ isDark, isPro }: AdvancedSectionProps)
         </Text>
 
         <ToggleRow
-          label="Licensed"
+          label={copy('Licensed')}
           checked={!!card.show_licensed_badge}
           onToggle={() => toggleBadge('show_licensed_badge')}
           isDark={isDark}
@@ -65,7 +65,7 @@ export default function AdvancedSection({ isDark, isPro }: AdvancedSectionProps)
           textColor={rowText}
         />
         <ToggleRow
-          label="Insured"
+          label={copy('Insured')}
           checked={!!card.show_insured_badge}
           onToggle={() => toggleBadge('show_insured_badge')}
           isDark={isDark}
@@ -73,7 +73,7 @@ export default function AdvancedSection({ isDark, isPro }: AdvancedSectionProps)
           textColor={rowText}
         />
         <ToggleRow
-          label="Bonded"
+          label={copy('Bonded')}
           checked={!!card.show_bonded_badge}
           onToggle={() => toggleBadge('show_bonded_badge')}
           isDark={isDark}
@@ -81,7 +81,7 @@ export default function AdvancedSection({ isDark, isPro }: AdvancedSectionProps)
           textColor={rowText}
         />
         <ToggleRow
-          label="Tavvy Verified"
+          label={copy('Tavvy Verified')}
           checked={!!card.show_tavvy_verified_badge}
           onToggle={() => toggleBadge('show_tavvy_verified_badge')}
           isDark={isDark}
@@ -107,9 +107,9 @@ export default function AdvancedSection({ isDark, isPro }: AdvancedSectionProps)
                 ? (isDark ? '#6EE7B7' : '#059669')
                 : (isDark ? '#FCA5A5' : '#DC2626'),
             }}>
-              {(card as any).badge_approval_status === 'pending' && 'Pending Review'}
-              {(card as any).badge_approval_status === 'approved' && "Approved"}
-              {(card as any).badge_approval_status === 'rejected' && 'Rejected'}
+              {(card as any).badge_approval_status === 'pending' && copy('Pending review')}
+              {(card as any).badge_approval_status === 'approved' && copy('Approved')}
+              {(card as any).badge_approval_status === 'rejected' && copy('Rejected')}
             </Text>
           </View>
         )}
@@ -133,7 +133,7 @@ export default function AdvancedSection({ isDark, isPro }: AdvancedSectionProps)
       {/* ===== Contact Form Toggle ===== */}
       <View style={styles.formBlock}>
         <Text style={[styles.subHeading, { color: rowText }]}>
-          {"Contact form · Pro"}</Text>
+          {copy('Contact form')} · Pro</Text>
 
         <ToggleRow
           label={copy("Show contact form on card")}
@@ -155,7 +155,7 @@ export default function AdvancedSection({ isDark, isPro }: AdvancedSectionProps)
           isLast
         />
         <Text style={[styles.helperText, { color: textSecondary }]}>
-          When enabled, visitors can send you messages through your card.
+          {copy('When enabled, visitors can send you messages through your card.')}
         </Text>
       </View>
     </EditorSection>
